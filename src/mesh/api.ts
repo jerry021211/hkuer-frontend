@@ -6,6 +6,7 @@ export interface MeshPost {
     kind: string
     category?: string
     status: number
+    contentVersion?: number
     authorId?: string
     authorName: string
     authorAvatar?: string

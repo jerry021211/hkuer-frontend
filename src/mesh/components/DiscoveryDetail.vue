@@ -47,9 +47,9 @@ function slide(direction:number){const count=post.value?.images.length||0;if(cou
                         <div class="discovery-detail-tags"><RouterLink v-for="tag in post.tags" :key="tag" :to="'/tag/'+encodeURIComponent(tag)" @click="emit('close')"># {{tag}}</RouterLink></div>
                         <div class="discovery-detail-body rich-content" v-html="body"/><p class="discovery-meta">{{dateText(post.createdAt)}} · {{post.viewCount||0}} 次浏览<span v-if="post.region"> · {{post.region}}</span></p>
                     </div>
-                    <div class="discovery-interactions"><RouterLink v-if="!modal&&post.authorId" class="discovery-inline-author" :to="'/u/'+post.authorId"><span class="avatar">{{post.authorName?.slice(0,1)}}</span>{{post.authorName}}</RouterLink><button :disabled="busy" :class="{on:post.liked}" aria-label="点赞" @click="action('like')"><MeshIcon name="heart"/>{{post.likeCount||0}}</button><a href="#discovery-comments" aria-label="查看评论"><MeshIcon name="chat"/>{{post.commentCount||0}}</a><button class="discovery-save" :disabled="busy" :class="{on:post.favorited}" aria-label="收藏" @click="action('favorite')"><MeshIcon name="bookmark"/></button></div>
-                    <ContentManagement v-if="post.own" :id="post.id" @changed="removed"/>
-                    <div id="discovery-comments"><ContentComments :id="post.id" compact @changed="load();emit('changed')"/></div>
+                    <div class="discovery-interactions"><RouterLink v-if="!modal&&post.authorId" class="discovery-inline-author" :to="'/u/'+post.authorId"><span class="avatar">{{post.authorName?.slice(0,1)}}</span>{{post.authorName}}</RouterLink><button :disabled="busy||post.status!==1" :class="{on:post.liked}" aria-label="点赞" @click="action('like')"><MeshIcon name="heart"/>{{post.likeCount||0}}</button><a href="#discovery-comments" aria-label="查看评论"><MeshIcon name="chat"/>{{post.commentCount||0}}</a><button class="discovery-save" :disabled="busy||post.status!==1" :class="{on:post.favorited}" aria-label="收藏" @click="action('favorite')"><MeshIcon name="bookmark"/></button></div>
+                    <ContentManagement v-if="post.own" :id="post.id" :status="post.status" @changed="removed"/>
+                    <div id="discovery-comments"><ContentComments v-if="post.status===1" :id="post.id" compact @changed="load();emit('changed')"/></div>
                 </div>
             </div>
         </template>

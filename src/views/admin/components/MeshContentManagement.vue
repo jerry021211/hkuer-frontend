@@ -3,6 +3,7 @@ import { ref, watch, reactive } from 'vue'
 import { api } from '@/utils/request'
 import { message } from 'ant-design-vue'
 import type { Page } from '@/mesh/api'
+import { postStatusText } from '@/mesh/moderation'
 const pinned=ref(false),announcementCategory=ref('社区公告')
 const kind = ref('post'),
     current = ref(1),
@@ -97,10 +98,10 @@ async function announce() {
             ><template #bodyCell="{ column, record }"
                 ><template v-if="column.key === 'status'"
                     ><a-tag :color="record.status === 1 ? 'green' : 'orange'">{{
-                        record.status === 1 ? '公开' : record.status === 3 ? '待审核' : '已隐藏'
+                        kind === 'post' ? postStatusText(record.status) : record.status === 1 ? '公开' : '已隐藏'
                     }}</a-tag></template
                 ><template v-else-if="column.key === 'action'"
-                    ><a-button size="small" @click="target = { id: record.id, status: record.status === 1 ? 2 : 1 }">{{
+                    ><RouterLink v-if="kind==='post'" :to="'/moderation/'+record.id" style="margin-right:12px">审核详情</RouterLink><a-button v-if="kind!=='post'||![4,5].includes(record.status)" size="small" @click="target = { id: record.id, status: record.status === 1 ? 2 : 1 }">{{
                         record.status === 1 ? '隐藏' : '恢复公开'
                     }}</a-button></template
                 ></template

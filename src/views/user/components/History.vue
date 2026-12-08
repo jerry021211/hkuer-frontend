@@ -5,6 +5,7 @@ import { Modal, message } from 'ant-design-vue'
 import type { TableColumnsType } from 'ant-design-vue'
 import { DeleteOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { getMyPosts, deletePost, type PostRecord } from '@/api/post'
+import { postStatusText } from '@/mesh/moderation'
 
 const router = useRouter()
 const route = useRoute()
@@ -71,6 +72,7 @@ function formatTime(timeStr: string): string {
 // —— 表头：Title / Publish Time / Operation —— //
 const columns = ref<TableColumnsType<PostRecord>>([
   { title: 'Title', dataIndex: 'title', key: 'title' },
+  { title: '状态', key: 'moderation', width: 150 },
   { title: 'Publish Time', dataIndex: 'publishedAt', key: 'publishedAt', width: 220 },
   { title: 'Operation', key: 'operation', width: 140, align: 'center' },
 ])
@@ -193,6 +195,7 @@ onMounted(() => {
         <template v-if="column.key === 'title'">
           <a class="link" @click="router.push(`/user/post/${record.id}`)">{{ record.title }}</a>
         </template>
+        <template v-else-if="column.key === 'moderation'"><RouterLink :to="'/moderation/'+record.id">{{postStatusText(record.status)}}</RouterLink></template>
         <template v-else-if="column.key === 'publishedAt'">
           {{ formatTime(record.publishedAt || record.createdAt) }}
         </template>

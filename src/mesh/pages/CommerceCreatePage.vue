@@ -8,6 +8,8 @@ import { contentApi, type MeshPost } from '../api'
 import { requireSession } from '../session'
 import CreateTabs from '../components/CreateTabs.vue'
 import {regions} from '../regions'
+import { submissionKey } from '../moderation'
+const requestKey = submissionKey()
 const props=defineProps<{initial?:MeshPost}>()
 type BatchItem={url:string;title:string;price:number|null;negotiable:boolean;content:string;brand:string;tradeLocation:string;tags:string[];key:string;signature:string;state:'draft'|'saving'|'saved'|'pending'|'failed'|'uncertain';error:string;id?:string}
 function newItem(url:string):BatchItem{return {url,title:'',price:null,negotiable:false,content:'',brand:'',tradeLocation:'',tags:[],key:'',signature:'',state:'draft',error:''}}
@@ -100,7 +102,8 @@ async function submit() {
     error.value = ''
     try {
         if(props.initial){
-            await contentApi.update(props.initial.id,{...form,moveIn:form.moveIn||null})
+            const data={...form,moveIn:form.moveIn||null,contentVersion:props.initial.contentVersion}
+            await contentApi.update(props.initial.id,{...data,requestKey:requestKey(data)})
             message.success('修改已保存')
             await router.push({path:market.value?'/marketplace':'/rental',query:{id:props.initial.id}})
             return
@@ -115,8 +118,8 @@ async function submit() {
                 try{
                     const results=await api.post<{code:string;data:string}[]>('/java/mesh/market/batch',payload,{headers:{'Idempotency-Key':item.key}})
                     const result=results[0]
-                    if(!result||!['200','3000'].includes(result.code))throw new Error('发布结果未确认，请重试')
-                    item.id=result.data;item.state=result.code==='3000'?'pending':'saved'
+                    if(!result||!['200','3000','3001'].includes(result.code))throw new Error('发布结果未确认，请重试')
+                    item.id=result.data;item.state=result.code!=='200'?'pending':'saved'
                 }catch(e){
                     const failure=e as Error&{code?:string}
                     item.state=['400','403','404','409'].includes(failure.code||'')?'failed':'uncertain'
@@ -128,11 +131,13 @@ async function submit() {
             else error.value='部分商品尚未完成发布，请查看下方提示后重试。已保存的商品不会重复提交。'
             return
         } else {
-            await contentApi.create({ ...form, moveIn: form.moveIn || null })
+            const data={ ...form, moveIn: form.moveIn || null }
+            await contentApi.create({ ...data, requestKey: requestKey(data) })
         }
         router.push(market.value ? '/marketplace' : '/rental')
     } catch (e) {
-        const failure = e as Error & { code?: string }
+        const failure = e as Error & { code?: string; data?: string }
+        if (failure.code === '3001' && failure.data) { await router.push('/moderation/'+failure.data); return }
         error.value = failure.message
         if (failure.code === '3000') {
             message.info('内容已保存，等待审核')
@@ -143,10 +148,10 @@ async function submit() {
     }
 }
 </script>
-<template><section class="create-flow" :class="market?'market-create':'rental-create'"><CreateTabs v-if="!initial" :kind="market?'market':'rental'"/><section class="create-page commerce-create"><header class="commerce-create-heading"><button @click="router.back()">← 返回</button><h1>{{initial?(market?'编辑商品':'编辑租房信息'):market?'发布二手':'发布'}}</h1><p v-if="!market" class="muted">发布房源或找室友需求，系统自动帮你匹配</p></header><form @submit.prevent="submit">
+<template><section class="create-flow" :class="market?'market-create':'rental-create'"><CreateTabs v-if="!initial" :kind="market?'market':'rental'"/><section class="create-page commerce-create"><header class="commerce-create-heading"><button @click="router.back()">← 返回</button><h1>{{initial?(market?'编辑商品':'编辑租房信息'):market?'发布二手':'发布'}}</h1><p v-if="!market" class="muted">发布房源或找室友需求，系统自动帮你匹配</p></header><form @submit.prevent="submit"><p v-if="initial" class="muted">修改保存后会重新审核，审核期间内容暂不公开，已有互动会保留。</p>
 <div v-if="!market" class="segmented rental-tabs"><button v-for="t in [['listing','🏠 发布房源'],['roommate','♟ 发布找室友'],['wanted','🔍 找房源']]" :key="t[0]" type="button" :class="{active:form.rentalType===t[0]}" @click="form.rentalType=t[0]!">{{t[1]}}</button></div>
 <template v-if="market && !initial"><p class="batch-tip">💡 每张照片 = 一个商品。上传所有照片后，依次填写信息，一键发布全部。</p><h3 class="upload-heading">📷 上传商品照片 <small class="muted">({{items.length}}/20)</small></h3><label class="upload-button">＋<small>{{uploading?'上传中…':'添加照片'}}</small><input type="file" accept="image/jpeg,image/png" multiple :disabled="uploading||busy" @change="upload"/></label><p class="upload-hint muted">支持 JPG/PNG，单张自动压缩至 200KB 以内</p><div v-if="!items.length" class="market-upload-empty"><span>▧</span><h2>上传商品照片开始发布</h2><p>每张照片对应一件商品，可一次发布多件</p></div>
-<article v-for="(item,index) in items" :key="item.url" class="batch-item" :class="'batch-'+item.state"><img :src="item.url" alt="商品图片"/><fieldset :disabled="busy||['saved','pending','uncertain'].includes(item.state)"><legend>商品 {{index+1}}</legend><label>商品名称<input v-model="item.title" required maxlength="100"/></label><label>价格（HKD）<input v-model.number="item.price" type="number" min="0" max="99999999.99" step="0.01" :required="!item.negotiable"/></label><label class="check"><input v-model="item.negotiable" type="checkbox"/>价格面议</label><label>交易地点<input v-model="item.tradeLocation" maxlength="100" placeholder="例如：港大地铁站"/></label><label>品牌<input v-model="item.brand" maxlength="64" placeholder="选填"/></label><label>补充说明<textarea v-model="item.content" rows="3" maxlength="5000" placeholder="介绍物品的使用情况…"/></label><label>标签<a-select v-model:value="item.tags" mode="tags" :disabled="busy||['saved','pending','uncertain'].includes(item.state)" placeholder="选择或输入标签" :options="['家具','电器','厨具','数码','免费','书桌','椅子','床垫','宜家'].map(value=>({value}))"/></label></fieldset><button v-if="!['saved','pending','uncertain'].includes(item.state)" type="button" :disabled="busy" aria-label="移除商品" @click="items.splice(index,1)">×</button><p v-if="item.error" class="error batch-message" role="alert">{{item.error}}</p><p v-if="item.state==='saving'" class="batch-message" role="status">正在发布…</p><p v-if="item.state==='saved'||item.state==='pending'" class="success batch-message">{{item.state==='pending'?'已保存，等待审核':'已发布'}} · <RouterLink :to="'/edit/'+item.id">查看或编辑</RouterLink></p></article><div v-if="savedCount" class="batch-summary" role="status">已保存 {{savedCount}} / {{items.length}} 件<span v-if="pendingCount">，其中 {{pendingCount}} 件待审核</span>。<RouterLink to="/profile/marketplace">查看我的二手</RouterLink></div></template>
+<article v-for="(item,index) in items" :key="item.url" class="batch-item" :class="'batch-'+item.state"><img :src="item.url" alt="商品图片"/><fieldset :disabled="busy||['saved','pending','uncertain'].includes(item.state)"><legend>商品 {{index+1}}</legend><label>商品名称<input v-model="item.title" required maxlength="100"/></label><label>价格（HKD）<input v-model.number="item.price" type="number" min="0" max="99999999.99" step="0.01" :required="!item.negotiable"/></label><label class="check"><input v-model="item.negotiable" type="checkbox"/>价格面议</label><label>交易地点<input v-model="item.tradeLocation" maxlength="100" placeholder="例如：港大地铁站"/></label><label>品牌<input v-model="item.brand" maxlength="64" placeholder="选填"/></label><label>补充说明<textarea v-model="item.content" rows="3" maxlength="5000" placeholder="介绍物品的使用情况…"/></label><label>标签<a-select v-model:value="item.tags" mode="tags" :disabled="busy||['saved','pending','uncertain'].includes(item.state)" placeholder="选择或输入标签" :options="['家具','电器','厨具','数码','免费','书桌','椅子','床垫','宜家'].map(value=>({value}))"/></label></fieldset><button v-if="!['saved','pending','uncertain'].includes(item.state)" type="button" :disabled="busy" aria-label="移除商品" @click="items.splice(index,1)">×</button><p v-if="item.error" class="error batch-message" role="alert">{{item.error}}</p><p v-if="item.state==='saving'" class="batch-message" role="status">正在发布…</p><p v-if="item.state==='saved'||item.state==='pending'" class="success batch-message">{{item.state==='pending'?'已保存，等待审核':'已发布'}} · <RouterLink :to="'/moderation/'+item.id">查看审核状态</RouterLink></p></article><div v-if="savedCount" class="batch-summary" role="status">已保存 {{savedCount}} / {{items.length}} 件<span v-if="pendingCount">，其中 {{pendingCount}} 件待审核</span>。<RouterLink to="/profile/marketplace">查看我的二手</RouterLink></div></template>
 <div v-else-if="market" class="rental-form-card"><label>商品名称<input v-model="form.title" required maxlength="100"/></label><label>商品照片（1–9 张）<div class="image-upload"><div v-for="(url,index) in form.images" :key="url"><img :src="url" alt="商品图片"/><button type="button" aria-label="移除商品图片" @click="form.images.splice(index,1)">×</button></div><label v-if="form.images.length<9" class="upload-button">＋<input type="file" accept="image/jpeg,image/png" multiple :disabled="uploading||busy" @change="upload"/></label></div></label><label>价格（HKD）<input v-model.number="form.price" type="number" min="0" max="99999999.99" step="0.01" :required="!form.negotiable"/></label><label class="check"><input v-model="form.negotiable" type="checkbox"/>价格面议</label><label>交易地点<input v-model="form.tradeLocation" maxlength="100"/></label><label>品牌<input v-model="form.brand" maxlength="64"/></label><label>补充说明<textarea v-model="form.content" rows="5" maxlength="5000"/></label><label>标签<a-select v-model:value="form.tags" mode="tags"/></label></div><div v-else class="rental-form-card"><label>标题 <span class="required">*</span><input v-model="form.title" required maxlength="100" placeholder="如：坚尼地城近港大单间 月租8000"/><small class="count">{{form.title.length}}/100</small></label><label>{{form.rentalType==='roommate'?'个人简介':form.rentalType==='wanted'?'需求描述':'描述'}} <span class="required">*</span><textarea v-model="form.content" required rows="6" maxlength="5000" placeholder="描述房源情况、周边环境、合租室友信息等…"/><small class="count">{{form.content.length}}/5000</small></label><label>区域 <span v-if="form.rentalType==='listing'" class="required">*</span><select v-model="form.region" :required="form.rentalType==='listing'"><option value="">请选择区域</option><option v-for="region in regions" :key="region">{{region}}</option></select></label>
 <div v-if="form.rentalType==='listing'" class="two-columns"><label>租金（HKD/月）<input v-model.number="form.rent" type="number" min="0" step="0.01" :required="!form.negotiable"/></label><div class="price-options"><label class="check"><input v-model="form.negotiable" type="checkbox"/>面议</label><label class="check"><input v-model="form.approximate" type="checkbox"/>约数</label></div></div><div v-else class="two-columns"><label>最低预算<input v-model.number="form.budgetMin" type="number" min="0" step="0.01"/></label><label>最高预算<input v-model.number="form.budgetMax" type="number" min="0" step="0.01"/></label></div>
 <label v-if="form.rentalType==='listing'">房源照片（1–3 张）<div class="image-upload"><div v-for="(url,index) in form.images" :key="url"><img :src="url" alt="房源图片"/><button type="button" aria-label="移除房源图片" @click="form.images.splice(index,1)">×</button></div><label v-if="form.images.length<3" class="upload-button">＋<input type="file" accept="image/jpeg,image/png" multiple :disabled="uploading||busy" @change="upload"/></label></div></label>

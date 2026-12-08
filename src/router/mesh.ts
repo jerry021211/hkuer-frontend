@@ -50,6 +50,7 @@ export const meshRoutes: RouteRecordRaw = {
         },
         { path: 'profile/:section?', component: () => import('@/mesh/pages/ProfilePage.vue'), meta: { ...publicMeta } },
         { path: 'edit/:id', component: () => import('@/mesh/pages/EditContentPage.vue'), meta: { ...publicMeta } },
+        { path: 'moderation/:id', component: () => import('@/mesh/pages/ModerationPage.vue'), meta: { ...publicMeta } },
         { path: 'u/:id', component: () => import('@/mesh/pages/ProfilePage.vue'), meta: { ...publicMeta } },
         { path: 'chat/:id?', component: () => import('@/mesh/pages/ChatPage.vue'), meta: { ...publicMeta } },
         {

@@ -10,7 +10,6 @@ import {
 } from '@ant-design/icons-vue'
 import { getPostDetail, type PostRecord, translateText } from '@/api/post'
 import { 
-  getCommentList, 
   createArticleComment, 
   replyComment, 
   deleteComment,
@@ -23,11 +22,14 @@ import '@wangeditor/editor/dist/css/style.css'
 // @ts-ignore - Vue 3 setup component auto-export
 import CommentTree from './CommentTree.vue'
 import { getUserType } from '@/api/user'
+import { usePagedComments } from '@/composables/usePagedComments'
 
 const route = useRoute()
 const loading = ref(false)
 const post = ref<PostRecord | null>(null)
-const comments = ref<CommentItem[]>([])
+const { items: comments, total: commentTotal, hasMore: moreComments, loading: commentsLoading,
+  error: commentsError, replies: replyPages, reset: loadComments, loadMore: loadMoreComments,
+  loadReplies, toggleReplies: toggleThread, rootFor } = usePagedComments(() => post.value?.id)
 const currentUserId = ref<string | null>(null)
 const isAdmin = ref(false)
 // 评论输入
@@ -75,16 +77,6 @@ async function loadPost() {
     message.error(e?.message || 'Failed to load post')
   } finally {
     loading.value = false
-  }
-}
-
-// 加载评论列表
-async function loadComments() {
-  if (!post.value) return
-  try {
-    comments.value = await getCommentList(post.value.id)
-  } catch (e: any) {
-    message.error(e?.message || 'Failed to load comments')
   }
 }
 
@@ -139,7 +131,8 @@ async function submitReply(parentComment: CommentItem) {
     })
     message.success('Reply posted')
     cancelReply(parentId)
-    await loadComments()
+    const root = rootFor(parentComment)
+    if (root) await loadReplies(root, true)
   } catch (e: any) {
     message.error(e?.message || 'Failed to post reply')
   }
@@ -159,7 +152,9 @@ async function handleDeleteComment(comment: CommentItem) {
       try {
         await deleteComment(commentId)
         message.success('Comment deleted')
-        await loadComments()
+        const root = rootFor(comment)
+        if (comment.id && root) await loadReplies(root, true)
+        else await loadComments()
       } catch (e: any) {
         message.error(e?.message || 'Failed to delete comment')
       }
@@ -292,7 +287,7 @@ onMounted(() => {
           </a-button>
           <a-button>
             <template #icon><MessageOutlined /></template>
-            Comments ({{ comments.length }})
+            Comments ({{ commentTotal }})
           </a-button>
           <a-button 
             :loading="translating" 
@@ -309,7 +304,7 @@ onMounted(() => {
         <template #title>
           <div class="comments-title">
             <MessageOutlined />
-            <span>Comments ({{ comments.length }})</span>
+            <span>Comments ({{ commentTotal }})</span>
           </div>
         </template>
         
@@ -330,15 +325,16 @@ onMounted(() => {
         
         <!-- 评论列表 -->
         <div class="comments-list">
-          <div v-if="comments.length === 0" class="no-comments">
+          <p v-if="commentsError" role="alert">{{commentsError}} <a-button :disabled="commentsLoading" @click="loadMoreComments">Retry</a-button></p>
+          <div v-if="comments.length === 0 && !commentsLoading && !commentsError" class="no-comments">
             No comments yet. Be the first to comment!
           </div>
           
           <!-- 递归渲染评论 -->
+          <div v-for="comment in comments" :key="comment.callId">
           <CommentTree
-            v-for="comment in comments"
-            :key="comment.callId || comment.id"
-            :comment="comment"
+            :comment="{...comment, replies: replyPages[comment.callId!]?.expanded ? comment.replies : []}"
+            paged
             :level="0"
             :current-user-id="currentUserId"
             :is-admin="isAdmin"
@@ -351,6 +347,17 @@ onMounted(() => {
             @delete-comment="handleDeleteComment"
             @toggle-replies="toggleReplies"
           />
+          <a-button v-if="comment.replyCount || replyPages[comment.callId!]" :aria-expanded="!!replyPages[comment.callId!]?.expanded" :disabled="replyPages[comment.callId!]?.loading" @click="toggleThread(comment)">
+            {{replyPages[comment.callId!]?.expanded ? 'Hide replies' : `View replies (${comment.replyCount || 0})`}}
+          </a-button>
+          <template v-if="replyPages[comment.callId!]?.expanded">
+            <p v-if="replyPages[comment.callId!]?.error" role="alert">{{replyPages[comment.callId!]?.error}} <a-button :disabled="replyPages[comment.callId!]?.loading" @click="loadReplies(comment)">Retry</a-button></p>
+            <p v-if="replyPages[comment.callId!]?.loading" role="status">Loading replies…</p>
+            <a-button v-else-if="replyPages[comment.callId!]?.hasMore && !replyPages[comment.callId!]?.error" @click="loadReplies(comment)">Load more replies</a-button>
+          </template>
+          </div>
+          <p v-if="commentsLoading" role="status">Loading comments…</p>
+          <a-button v-else-if="moreComments && !commentsError" @click="loadMoreComments">Load more comments</a-button>
         </div>
       </a-card>
     </div>

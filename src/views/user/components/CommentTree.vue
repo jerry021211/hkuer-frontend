@@ -9,6 +9,7 @@ const props = defineProps<{
   parentNickname?: string
   currentUserId?: string | null
   isAdmin?: boolean | null
+  paged?: boolean
   replyingTo?: { id: number; nickname: string } | null
   replyContent: Record<number, string>
   expandedReplies: Record<number, boolean>
@@ -25,8 +26,8 @@ const emit = defineEmits<{
 const commentId = computed(() => props.comment.callId || props.comment.id || 0)
 const replies = computed(() => props.comment.replies || props.comment.children || [])
 const isExpanded = computed(() => props.expandedReplies[commentId.value])
-const displayReplies = computed(() => isExpanded.value ? replies.value : replies.value.slice(0, 1))
-const hasMoreReplies = computed(() => replies.value.length > 1)
+const displayReplies = computed(() => props.paged || isExpanded.value ? replies.value : replies.value.slice(0, 1))
+const hasMoreReplies = computed(() => !props.paged && replies.value.length > 1)
 const nickname = computed(() => props.comment.nickname || props.comment.fromNickname || '')
 const isReplying = computed(() => props.replyingTo?.id === commentId.value)
 const displayContent = computed(() => {
@@ -132,7 +133,8 @@ function updateReplyContent(value: string) {
         :key="reply.id || reply.callId"
         :comment="reply"
         :level="(level || 0) + 1"
-        :parent-nickname="nickname"
+        :parent-nickname="reply.toNickname || nickname"
+        :paged="paged"
         :current-user-id="currentUserId"
         :is-admin="isAdmin"
         :replying-to="replyingTo"

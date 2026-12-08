@@ -1,38 +1,32 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { api } from '@/utils/request'
+import { usePagedComments } from '@/composables/usePagedComments'
 import { createArticleComment, replyComment, deleteComment, type CommentItem } from '@/api/comment'
 import { requireSession, meshUser } from '../session'
 import { dateText, plainText } from '../api'
 import { message } from 'ant-design-vue'
 const emit=defineEmits<{changed:[]}>()
 const props = defineProps<{ id: string; compact?: boolean; inline?: boolean }>(),
-    items = ref<CommentItem[]>([]),
     draft = ref(''),
     replyTo = ref<CommentItem>(),
-    busy = ref(false),
-    error = ref('')
-let sequence=0
-async function load() {
-    const stamp=++sequence
-    try {
-        const result = await api.get<CommentItem[]>(`/java/mesh/public/content/${props.id}/comments`)
-        if(stamp===sequence){items.value = result; error.value = ''}
-    } catch (e) {
-        if(stamp===sequence)error.value = (e as Error).message
-    }
-}
-watch(() => [props.id,meshUser.value?.userId], () => {items.value=[];draft.value='';replyTo.value=undefined;load()}, { immediate: true })
+    busy = ref(false)
+const { items, total, hasMore, loading, error, replies, reset, loadMore, loadReplies, toggleReplies, rootFor } = usePagedComments(() => props.id, true)
+watch(() => [props.id,meshUser.value?.userId], () => {draft.value='';replyTo.value=undefined;reset()}, { immediate: true })
 async function submit() {
-    if (!requireSession() || busy.value) return
+    if (!requireSession() || busy.value || !draft.value.trim()) return
+    const postId = props.id
+    const target = replyTo.value
+    const root = target ? rootFor(target) : undefined
     busy.value = true
     try {
-        if (replyTo.value)
-            await replyComment({ parentId: replyTo.value.callId || replyTo.value.id!, contentMd: draft.value })
-        else await createArticleComment({ postId: props.id, contentMd: draft.value })
+        if (target)
+            await replyComment({ parentId: target.callId || target.id!, contentMd: draft.value })
+        else await createArticleComment({ postId, contentMd: draft.value })
+        if (postId !== props.id) return
         draft.value = ''
         replyTo.value = undefined
-        await load()
+        if (root && items.value.includes(root)) await loadReplies(root, true)
+        else await reset()
         emit('changed')
     } catch (e) {
         message.error((e as Error).message)
@@ -41,23 +35,23 @@ async function submit() {
     }
 }
 async function remove(item: CommentItem) {
+    const postId = props.id
     try {
         await deleteComment(item.callId || item.id!)
-        await load()
+        if (postId !== props.id) return
+        replyTo.value = undefined
+        await reset()
         emit('changed')
     } catch (e) {
         message.error((e as Error).message)
     }
 }
-function flatten(items: CommentItem[]): CommentItem[] {
-    return items.flatMap((item) => [item, ...flatten(item.children || [])])
-}
 </script>
 <template>
     <section class="answers" :class="{'compact-comments':compact||inline,'inline-comments':inline}">
-        <h3>评论 <span v-if="items.length">({{items.length}})</span></h3>
-        <p v-if="error" class="error">{{ error }}</p>
-        <p v-if="!items.length" class="muted comments-empty">{{compact?'☁ 暂无评论':'还没有评论，来说两句吧'}}</p>
+        <h3>评论 <span v-if="total">({{total}})</span></h3>
+        <p v-if="error" class="error" role="alert">{{ error }} <button :disabled="loading" @click="loadMore">重试</button></p>
+        <p v-if="!items.length && !loading && !error" class="muted comments-empty">{{compact?'☁ 暂无评论':'还没有评论，来说两句吧'}}</p>
         <article v-for="item in items" :key="item.callId" class="answer">
             <div class="post-byline">
                 <strong>{{ item.nickname }}</strong
@@ -70,13 +64,24 @@ function flatten(items: CommentItem[]): CommentItem[] {
                     ><button>删除</button></a-popconfirm
                 >
             </div>
-            <div v-for="reply in flatten(item.replies || [])" :key="reply.id" class="comment-reply">
+            <button v-if="item.replyCount || replies[item.callId!]" :aria-expanded="!!replies[item.callId!]?.expanded" :disabled="replies[item.callId!]?.loading" @click="toggleReplies(item)">
+                {{replies[item.callId!]?.expanded ? '收起回复' : `查看回复（${item.replyCount || 0}）`}}
+            </button>
+            <div v-if="replies[item.callId!]?.expanded">
+            <div v-for="reply in item.replies" :key="reply.id" class="comment-reply">
                 <strong>{{ reply.fromNickname }}</strong
                 ><span class="muted"> 回复 {{ reply.toNickname }}</span>
                 <p>{{ plainText(reply.contentMd) }}</p>
                 <button @click="requireSession() && (replyTo = reply)">回复</button>
             </div>
+            <p v-if="replies[item.callId!]?.error" class="error" role="alert">{{replies[item.callId!]?.error}} <button :disabled="replies[item.callId!]?.loading" @click="loadReplies(item)">重试</button></p>
+            <p v-if="replies[item.callId!]?.loading" class="muted" role="status">正在加载回复…</p>
+            <button v-else-if="replies[item.callId!]?.hasMore && !replies[item.callId!]?.error" @click="loadReplies(item)">加载更多回复</button>
+            <p v-else-if="replies[item.callId!]?.loaded && !item.replies?.length" class="muted">暂无回复</p>
+            </div>
         </article>
+        <p v-if="loading" class="muted" role="status">正在加载评论…</p>
+        <button v-else-if="hasMore && !error" @click="loadMore">加载更多评论</button>
         <form class="answer-form" @submit.prevent="submit">
             <span v-if="compact" class="avatar">{{meshUser?.nickname?.slice(0,1)||'?'}}</span>
             <p v-if="replyTo" class="muted">

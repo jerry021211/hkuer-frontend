@@ -3,6 +3,7 @@ import axios from 'axios'
 import { API_BASE_URL, type ApiResponse } from '@/utils/config'
 
 export interface InsertPostRequest {
+    requestKey?: string
     title: string
     content: string
     boardName: string

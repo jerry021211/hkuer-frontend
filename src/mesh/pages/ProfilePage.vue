@@ -24,10 +24,15 @@ const route = useRoute(),
 const publicTab = ref('public')
 const contentFilter = ref(section.value==='posts'?'qa':section.value==='market'?'selling':section.value==='rental'?'listing':'')
 watch(section, () => (contentFilter.value = ''))
-const rows = ref<Pick<MeshPost, 'id' | 'title' | 'kind' | 'createdAt'>[]>([])
+const rows = ref<Pick<MeshPost, 'id' | 'title' | 'kind' | 'createdAt' | 'status'>[]>([])
 const contentPage = ref(1), contentTotal = ref(0), contentLoading = ref(false)
 let contentSequence = 0
+let moderationTimer: ReturnType<typeof setTimeout> | undefined
+function resumeModeration() { if (!document.hidden && rows.value.some(p => p.status === 4)) void loadContent() }
+document.addEventListener('visibilitychange', resumeModeration)
+onUnmounted(() => { clearTimeout(moderationTimer); ++contentSequence; document.removeEventListener('visibilitychange', resumeModeration) })
 async function loadContent() {
+    clearTimeout(moderationTimer)
     const id = publicPage.value ? String(route.params.id) : meshUser.value?.userId
     if (section.value==='rental' && contentFilter.value==='habits') { rows.value=[]; contentTotal.value=0; return }
     if (!id || (!publicPage.value && ['info', 'groups'].includes(section.value))) return
@@ -35,7 +40,10 @@ async function loadContent() {
     contentLoading.value = true
     try {
         const result = await social.profileContent(id, publicPage.value ? publicTab.value : section.value, contentFilter.value, contentPage.value)
-        if (sequence === contentSequence) { rows.value = result.records; contentTotal.value = result.total }
+        if (sequence === contentSequence) {
+            rows.value = result.records; contentTotal.value = result.total
+            if (!publicPage.value && !document.hidden && rows.value.some(p => p.status === 4)) moderationTimer = setTimeout(loadContent, 5000)
+        }
     } catch (e) {
         if (sequence === contentSequence) error.value = (e as Error).message
     } finally {
@@ -304,7 +312,7 @@ async function wear(code: string) {
                     <div class="two-columns"><label>吸烟<select v-model="profile.smoking"><option>不吸烟</option><option>偶尔</option><option>经常吸烟</option></select></label><label>作息时间<select v-model="profile.sleepSchedule"><option>早睡早起</option><option>晚睡晚起</option><option>不规律</option></select></label><label>清洁习惯<select v-model="profile.cleanliness"><option>非常爱干净</option><option>比较爱干净</option><option>卫生习惯随意</option></select></label><label>职业<select v-model="profile.occupation"><option>学生</option><option>工作</option><option>两者都有</option></select></label></div>
                     <label>自我介绍<textarea v-model="profile.bio" maxlength="100" rows="3" placeholder="简单介绍一下自己，让潜在室友更了解你..."/></label><button class="primary" :disabled="saving">{{saving?'保存中…':'保存'}}</button>
                 </form>
-                <template v-else><article v-for="p in rows" :key="p.id+p.createdAt" class="profile-owned-row"><RouterLink :to="link(p.kind,p.id)" class="profile-list-item"><strong>{{p.title.replace(/<[^>]*>/g,'')}}</strong><small class="muted">{{dateText(p.createdAt)}}</small></RouterLink><ContentManagement v-if="['posts','market','rental'].includes(section)" :id="p.id" @changed="loadContent();load()"/></article>
+                <template v-else><article v-for="p in rows" :key="p.id+p.createdAt" class="profile-owned-row"><RouterLink :to="link(p.kind,p.id)" class="profile-list-item"><strong>{{p.title.replace(/<[^>]*>/g,'')}}</strong><small class="muted">{{dateText(p.createdAt)}}</small></RouterLink><ContentManagement v-if="['posts','market','rental'].includes(section)" :id="p.id" :status="p.status" @changed="loadContent();load()"/></article>
                 <div v-if="!rows.length && !contentLoading" class="empty profile-empty" :class="{'answer-empty':section==='answers'}"><MeshIcon v-if="section!=='posts'" :name="section==='answers'?'empty':section==='rental'?'home':'bookmark'"/><p>{{section==='posts' ? '暂无'+({qa:'问答帖',job:'求职帖',life:'生活帖'}[contentFilter] || '帖子') : section==='answers'?'暂无回答记录':section==='watched'?'还没有蹲任何问题':section==='rental'?(contentFilter==='listing'?'还没有发布房源':'还没有发布找室友需求'):section==='market-favorites'?'暂无收藏的商品':section==='bookmarks'?'暂无收藏':'暂无商品'}}</p><RouterLink v-if="section==='answers'" to="/home" class="primary">← 去回答问题</RouterLink><RouterLink v-if="section==='rental'" :to="{path:'/create/rental',query:{type:contentFilter}}" class="primary">{{contentFilter==='listing'?'发布房源':'找室友'}}</RouterLink></div></template>
             </template>
             <p v-if="contentLoading" class="empty" role="status">加载中…</p>

@@ -6,6 +6,8 @@ import { contentApi, type MeshPost } from '../api'
 import { requireSession } from '../session'
 import Payment from '@/components/Payment/index.vue'
 import CreateTabs from '../components/CreateTabs.vue'
+import { submissionKey } from '../moderation'
+const requestKey = submissionKey()
 const props = defineProps<{ initial?: MeshPost }>()
 const route = useRoute(),
     router = useRouter(),
@@ -73,6 +75,7 @@ async function submit() {
     try {
         const data = {
             kind: kind.value,
+            contentVersion: props.initial?.contentVersion,
             courseId: props.initial?.courseId || (route.query.course ? String(route.query.course) : undefined),
             title: title.value,
             content: content.value,
@@ -85,11 +88,16 @@ async function submit() {
             region: region.value,
             rating: rating.value || undefined
         }
-        const id = props.initial ? await contentApi.update(props.initial.id, data) : await contentApi.create(data)
+        const payload = { ...data, requestKey: requestKey(data) }
+        const id = props.initial ? await contentApi.update(props.initial.id, payload) : await contentApi.create(payload)
         if (props.initial) message.success('修改已保存')
         await router.push((kind.value==='job'?'/jobs/':kind.value==='life'?'/life/':'/question/') + id)
     } catch (e) {
         const failure = e as Error & { code?: string; data?: string }
+        if (failure.code === '3001' && failure.data) {
+            await router.push('/moderation/' + failure.data)
+            return
+        }
         error.value = failure.message
         if (failure.code === '3000') pendingId.value = String(failure.data)
     } finally {
@@ -109,6 +117,7 @@ async function submitAppeal() {
 </script>
 <template><section class="create-flow" :class="kind+'-create'"><CreateTabs v-if="!initial" :kind="kind"/><div class="create-page"><header class="create-heading"><button @click="router.back()">← <span v-if="kind!=='job'">返回</span></button><div><h1>{{initial?'编辑内容':kind==='qa'?'发起提问':kind==='job'?'发布求职帖':'发布生活帖'}}</h1><p v-if="kind==='qa'" class="muted">好问题能帮助更多人，写得越清楚，回答越快</p></div></header>
 <form class="create-form" @submit.prevent="submit">
+<p v-if="initial" class="muted">保存修改后，内容会暂时停止公开，审核通过后重新展示。已有互动会保留。</p>
 <div v-if="kind==='job'" class="create-category"><label>帖子类型</label><div class="job-types"><button v-for="c in [['求职经验','★ 求职经验'],['内推','➤ 内推机会'],['招聘','▣ 岗位信息'],['简历','▤ 简历互评'],['行业资讯','◈ 行业洞察']]" :key="c[0]" type="button" :class="{selected:category===c[0]}" @click="category=c[0]!">{{c[1]}}</button></div></div>
 <label class="field create-title"><strong><span v-if="kind==='qa'" class="field-icon question-mark">?</span>{{kind==='qa'?'问题标题':'标题'}} <span class="required">*</span></strong><input v-model="title" required :maxlength="kind==='qa'?200:100" :placeholder="kind==='qa'?'用一句话描述你的问题（建议以问号结尾）':'一句话概括这篇帖子…'"/><small class="count">{{title.length}} / {{kind==='qa'?200:100}}</small></label>
 <div v-if="kind==='job'" class="two-columns create-company"><label>公司名称<input v-model="company" maxlength="100" placeholder="如：Goldman Sachs"/></label><label>职位<input v-model="role" maxlength="100" placeholder="如：暑期实习生"/></label></div>

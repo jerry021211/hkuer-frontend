@@ -9,6 +9,10 @@ import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import type { IDomEditor, IEditorConfig, IToolbarConfig } from '@wangeditor/editor'
 import '@wangeditor/editor/dist/css/style.css'
 import { api } from '@/utils/request'
+import { useRouter } from 'vue-router'
+import { submissionKey } from '@/mesh/moderation'
+const router = useRouter()
+const requestKey = submissionKey()
 import Compressor from 'compressorjs'
 
 const formRef = ref<FormInstance>()
@@ -132,6 +136,7 @@ const appealReason = ref('')          // 申诉理由
 // ========== 发布逻辑 (大幅修改) ==========
 
 const handleSubmit = async () => {
+  if (submitting.value) return
   // 1. 基础校验
   if (!formState.value.title?.trim()) {
     message.warning('Title is required')
@@ -148,11 +153,12 @@ const handleSubmit = async () => {
   submitting.value = true
   try {
     // insertPost 现在返回完整的响应对象 { code, msg, data }
-    const res: any = await insertPost({
+    const payload = {
       title: formState.value.title.trim(),
       content: formState.value.content,
       boardName: formState.value.section
-    })
+    }
+    const res = await insertPost({ ...payload, requestKey: requestKey(payload) })
 
     // === Case 1: 正常发布 (Code 200) ===
     // 注意：这里兼容了 code 是数字或字符串的情况
@@ -161,6 +167,10 @@ const handleSubmit = async () => {
       resetForm()
     } 
     // === Case 2: 敏感词拦截 (Code 3000) ===
+    else if (res.code == 3001) {
+      resetForm()
+      await router.push('/moderation/' + res.data)
+    }
     else if (res.code == 3000) {
       blockedPostId.value = res.data // 拿到后端返回的 postId
       blockModalVisible.value = true // 打开拦截选择弹窗

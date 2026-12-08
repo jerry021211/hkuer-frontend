@@ -66,7 +66,7 @@ export const social = {
     wear: (code: string) => api.post('/java/mesh/profile/badge', { code }),
     profile: (id: string) => api.get<Profile>(`/java/mesh/public/users/${encodeURIComponent(id)}`),
     profileContent: (id: string, section: string, filter: string, current: number) =>
-        api.get<Page<Pick<MeshPost, 'id' | 'title' | 'kind' | 'createdAt'>>>(`/java/mesh/public/users/${encodeURIComponent(id)}/content`, { params: { section, filter, current, size: 20 } }),
+        api.get<Page<Pick<MeshPost, 'id' | 'title' | 'kind' | 'createdAt' | 'status'>>>(`/java/mesh/public/users/${encodeURIComponent(id)}/content`, { params: { section, filter, current, size: 20 } }),
     updateProfile: (profile: unknown) => api.post('/java/mesh/profile', profile),
     conversations: () => api.get<Conversation[]>('/java/mesh/conversations'),
     start: (peerId: string, contextPostId = '0') =>
