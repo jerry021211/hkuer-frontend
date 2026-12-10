@@ -1,4 +1,4 @@
-import { api } from '@/utils/request'
+import { api, recordAccessSession, notifySessionExpired } from '@/utils/request'
 import { encryptPassword } from '@/utils/encrypt'
 import type { LoginResponse } from '@/utils/config'
 import { setCachedUserInfo, clearCachedUserInfo } from '@/utils/auth'
@@ -28,7 +28,10 @@ export async function login(username: string, password: string): Promise<LoginRe
             password: encryptedPassword
         })
 
-        // 将用户信息存入localStorage（不存储token，token在Cookie中）
+        // Record non-sensitive access-cookie expiry for lazy pre-request refresh.
+        recordAccessSession(loginData.accessExpiresAt)
+
+        // Cache display metadata in localStorage (tokens stay in HttpOnly cookies).
         setCachedUserInfo({
             userId: loginData.userId,
             nickName: loginData.nickname
@@ -83,8 +86,9 @@ export async function logout(): Promise<void> {
     } catch (error) {
         console.error('退出登录失败:', error)
     } finally {
-        // 清除本地用户信息缓存
+        // Clear local display cache, expiry marker, and broadcast logout to sibling tabs.
         clearCachedUserInfo()
+        notifySessionExpired()
     }
 }
 

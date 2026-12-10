@@ -30,46 +30,71 @@ declare module 'axios' {
     }
 }
 
-// 是否正在刷新 token
-let isRefreshing = false
-// 等待刷新 token 的请求队列
-let requests: Array<{
-    resolve: (value?: any) => void
-    reject: (reason?: any) => void
-}> = []
+// Shared in-flight refresh promise so concurrent pre-request and 401 refreshes coalesce within this tab.
+let inFlightRefresh: Promise<void> | null = null
 
-// 是否已检测到用户被封号（一旦为 true，所有请求都会被阻止）
+// Whether the current user has been detected as banned (blocks all subsequent requests).
 let isBanned = false
-// 是否正在处理封号状态（防止多个并发请求同时触发多次弹窗/跳转）
+// Prevent duplicate ban redirects from concurrent requests.
 let isHandlingBanned = false
 
-// 白名单路径（不需要token的接口）
+// Public routes that allow guest access and must not trigger 401 redirects.
 const publicPaths = [
     '/java/mesh/public/',
     '/java/user/public-key',
     '/java/user/login',
-    '/java/user/insert', // 注册接口
-    '/java/user/sendverificationcode', // 发送验证码接口
+    '/java/user/insert',
+    '/java/user/sendverificationcode',
 ]
 
-// 请求拦截器
+// Auth endpoints that must never trigger a pre-request proactive refresh.
+const authExemptPaths = [
+    '/java/user/login',
+    '/java/user/refresh',
+    '/java/user/logout',
+    '/java/user/public-key',
+    '/java/user/insert',
+    '/java/user/sendverificationcode',
+    '/java/mesh/public/password/',
+]
+
+const isPublicUrl = (url: string) => publicPaths.some((path) => url.includes(path))
+const isAuthExemptUrl = (url: string) => authExemptPaths.some((path) => url.includes(path))
+
+// Request interceptor
 request.interceptors.request.use(
-    (config: InternalAxiosRequestConfig) => {
-        // 如果用户已被封号，直接阻止请求发出
+    async (config: InternalAxiosRequestConfig) => {
+        // Abort immediately once a ban has been detected.
         if (isBanned) {
-            // 返回一个被取消的请求，阻止请求发出
             const controller = new AbortController()
             controller.abort()
             config.signal = controller.signal
             return config
         }
 
-        // HttpOnly Cookie会自动携带，无需手动添加Authorization头
-        // 调试：打印请求URL
+        const requestUrl = config.url || ''
+        const taggedConfig = config as InternalAxiosRequestConfig & { _retry?: boolean; _skipRefresh?: boolean; _requestStartedAt?: number }
+
+        // Lazy pre-request refresh: only runs when a logged-in user actively makes a request
+        // and the short-lived HttpOnly access cookie is nearing or past expiration (0 idle traffic).
+        if (!taggedConfig._retry && !taggedConfig._skipRefresh && !isAuthExemptUrl(requestUrl) && shouldProactivelyRefresh()) {
+            const isPublic = isPublicUrl(requestUrl)
+            try {
+                await refreshToken(Date.now(), { redirectOnFailure: !isPublic })
+            } catch (refreshError) {
+                if (!isPublic) {
+                    return Promise.reject(refreshError)
+                }
+                // Public routes gracefully fall back to guest view once refresh fails.
+            }
+        }
+
+        // HttpOnly cookies are sent automatically; stamp send time for cross-tab 401 coordination.
         if (import.meta.env.DEV) {
             const fullUrl = config.baseURL ? `${config.baseURL}${config.url}` : config.url
             console.log('[Request]', config.method?.toUpperCase(), fullUrl)
         }
+        taggedConfig._requestStartedAt = Date.now()
         return config
     },
     (error: AxiosError) => {
@@ -130,6 +155,7 @@ const handleBannedUser = async () => {
         tokenManager.clearTokens()
         clearCachedUserInfo()
         localStorage.removeItem('last_active_time')
+        notifySessionExpired()
     } catch (error) {
         // 忽略清除失败
     }
@@ -138,53 +164,151 @@ const handleBannedUser = async () => {
     window.location.href = '/login?reason=banned'
 }
 
-/**
- * 刷新token
- */
-const refreshToken = async (): Promise<void> => {
+// Broadcast when a session expires, is revoked, or logs out so reactive stores and sibling tabs sync.
+export const AUTH_SESSION_EXPIRED_EVENT = 'auth:session-expired'
+export const AUTH_SESSION_EXPIRED_KEY = 'auth_session_expired_at'
+const AUTH_ACCESS_EXPIRES_AT_KEY = 'auth_access_expires_at'
+const AUTH_REFRESH_COMPLETED_KEY = 'auth_refresh_completed_at'
+const AUTH_REFRESH_LOCK_NAME = 'hkuer-auth-refresh'
+const DEFAULT_ACCESS_LIFETIME_MS = 15 * 60 * 1000
+// Randomized 60-120s lead window spreads renewals across concurrent users to avoid thundering herds.
+const PRE_REFRESH_LEAD_MS = 60 * 1000 + Math.floor(Math.random() * 60 * 1000)
+
+const readAccessExpiresAt = (): number => {
     try {
-        // 调用刷新token接口，refreshToken从Cookie自动读取
-        // 注意：这里直接使用axios而不是request，避免触发拦截器的无限循环
-        // 如果刷新接口返回401，说明refreshToken也过期了，需要跳转登录页
-        // 开发环境走Vite代理，生产环境直接请求后端
-        const refreshUrl = API_BASE_URL
-            ? `${API_BASE_URL}/java/user/refresh`
-            : '/java/user/refresh'            // 开发环境：走Vite代理（代理会移除 /java 前缀）
-        const response = await axios.post<ApiResponse<{ accessToken: string; userId: string }>>(
-            refreshUrl,
-            {},
-            {
-                withCredentials: true, // 确保Cookie被携带
-                headers: {} as any, // 类型兼容性处理
-            }
-        )
+        return Number(localStorage.getItem(AUTH_ACCESS_EXPIRES_AT_KEY) || '0') || 0
+    } catch {
+        return 0
+    }
+}
 
-        // response.data 是 ApiResponse 类型
-        const responseData = response.data as unknown as ApiResponse<{ accessToken: string; userId: string }>
+/** Record the non-sensitive access-cookie expiry timestamp after login or refresh. */
+export const recordAccessSession = (accessExpiresAt?: number): void => {
+    const expiresAt =
+        typeof accessExpiresAt === 'number' && Number.isFinite(accessExpiresAt) && accessExpiresAt > Date.now()
+            ? accessExpiresAt
+            : Date.now() + DEFAULT_ACCESS_LIFETIME_MS
+    try {
+        localStorage.setItem(AUTH_ACCESS_EXPIRES_AT_KEY, String(expiresAt))
+    } catch {
+        // Ignore storage write failures in restricted browsing modes.
+    }
+}
 
-        if (responseData.code === '200') {
-            // 刷新成功，新的accessToken已经自动更新到Cookie中
-            // 执行队列中的请求
-            requests.forEach(({ resolve }) => {
-                resolve()
-            })
-            requests = []
-            return
-        } else {
-            throw new Error(responseData.msg || responseData.message || '刷新token失败')
+/** Remove the local access-session marker when the session ends. */
+export const clearAccessSession = (): void => {
+    try {
+        localStorage.removeItem(AUTH_ACCESS_EXPIRES_AT_KEY)
+    } catch {
+        // Ignore storage failures in restricted browsing modes.
+    }
+}
+
+/** True when this browser holds an active login marker independent of the 5-minute user_info cache. */
+export const hasAccessSession = (): boolean => readAccessExpiresAt() > 0
+
+const shouldProactivelyRefresh = (): boolean => {
+    const expiresAt = readAccessExpiresAt()
+    return expiresAt > 0 && Date.now() >= expiresAt - PRE_REFRESH_LEAD_MS
+}
+
+/** Clear the session marker and notify this tab and sibling tabs that authentication ended. */
+export const notifySessionExpired = (): void => {
+    clearAccessSession()
+    if (typeof window !== 'undefined') {
+        try {
+            localStorage.setItem(AUTH_SESSION_EXPIRED_KEY, String(Date.now()))
+        } catch {
+            // Ignore storage write failures in restricted browsing modes.
         }
-    } catch (error: any) {
-        // 刷新失败，说明refreshToken也过期了
-        requests.forEach(({ reject }) => {
-            reject(error)
+        window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT))
+    }
+}
+
+const readRefreshCompletedAt = (): number => {
+    try {
+        return Number(localStorage.getItem(AUTH_REFRESH_COMPLETED_KEY) || '0') || 0
+    } catch {
+        return 0
+    }
+}
+
+const markRefreshCompleted = () => {
+    try {
+        localStorage.setItem(AUTH_REFRESH_COMPLETED_KEY, String(Date.now()))
+    } catch {
+        // Ignore storage write failures in restricted browsing modes.
+    }
+}
+
+// Serialize refresh attempts across browser tabs so concurrent requests do not submit the same
+// single-use refresh cookie twice and trip backend reuse detection.
+const runWithCrossTabRefreshLock = async <T>(work: () => Promise<T>): Promise<T> => {
+    if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+        return navigator.locks.request(AUTH_REFRESH_LOCK_NAME, work)
+    }
+    return work()
+}
+
+/**
+ * Refresh the access token using the HttpOnly refresh cookie.
+ * Coalesces concurrent calls within the current tab and coordinates across tabs via Web Locks.
+ */
+const refreshToken = async (
+    failedRequestStartedAt: number,
+    options: { redirectOnFailure?: boolean } = {}
+): Promise<void> => {
+    const { redirectOnFailure = true } = options
+    if (!inFlightRefresh) {
+        inFlightRefresh = (async () => {
+            await runWithCrossTabRefreshLock(async () => {
+                // Another tab rotated both cookies after this request started; skip duplicate refresh.
+                if (readRefreshCompletedAt() >= failedRequestStartedAt && !shouldProactivelyRefresh()) {
+                    return
+                }
+
+                // Use raw axios instead of the intercepted request instance to avoid recursive loops.
+                const refreshUrl = API_BASE_URL
+                    ? `${API_BASE_URL}/java/user/refresh`
+                    : '/java/user/refresh'
+                const response = await axios.post<ApiResponse<{ accessToken?: string; accessExpiresAt?: number; userId: string }>>(
+                    refreshUrl,
+                    {},
+                    {
+                        withCredentials: true,
+                        headers: {} as any,
+                    }
+                )
+
+                const responseData = response.data as unknown as ApiResponse<{
+                    accessToken?: string
+                    accessExpiresAt?: number
+                    userId: string
+                }>
+
+                if (responseData.code !== '200') {
+                    throw new Error(responseData.msg || responseData.message || '刷新token失败')
+                }
+
+                recordAccessSession(responseData.data?.accessExpiresAt)
+                markRefreshCompleted()
+            })
+        })().finally(() => {
+            inFlightRefresh = null
         })
-        requests = []
+    }
 
-        // 清除本地用户信息
-        localStorage.removeItem('user_info')
+    try {
+        await inFlightRefresh
+    } catch (error: any) {
+        // Refresh failed (expired, logged out, banned, or reuse detected): clear local auth state.
+        clearCachedUserInfo()
+        tokenManager.clearTokens()
+        notifySessionExpired()
 
-        // 跳转到登录页
-        redirectToLogin()
+        if (redirectOnFailure) {
+            redirectToLogin()
+        }
         throw error
     }
 }
@@ -219,7 +343,7 @@ request.interceptors.response.use(
             return new Promise(() => { })
         }
 
-        const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _skipRefresh?: boolean }
+        const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _skipRefresh?: boolean; _requestStartedAt?: number }
 
         // 优先处理封号状态：403 + code BANNED 或 403999
         const responseCode = String(error.response?.data?.code || '')
@@ -255,39 +379,14 @@ request.interceptors.response.use(
             return Promise.reject(new Error(message))
         }
 
-        // 如果是 401 错误且未重试过，尝试刷新 token
+        // Retry once after refreshing when a protected endpoint returns HTTP 401.
         if (error.response?.status === 401 && !originalRequest._retry && !originalRequest._skipRefresh) {
-            if (isRefreshing) {
-                // 如果正在刷新，将请求加入队列
-                return new Promise((resolve, reject) => {
-                    requests.push({
-                        resolve: () => {
-                            // 刷新成功后，重试原请求
-                            originalRequest._retry = true
-                            resolve(request(originalRequest))
-                        },
-                        reject: (err) => {
-                            reject(err)
-                        }
-                    })
-                })
-            }
-
             originalRequest._retry = true
-            isRefreshing = true
-
             try {
-                // 刷新token
-                await refreshToken()
-
-                // 刷新成功后，重新发送原始请求（移除_retry标志，允许正常请求）
-                originalRequest._retry = true
+                await refreshToken(originalRequest._requestStartedAt ?? Date.now(), { redirectOnFailure: true })
                 return request(originalRequest)
             } catch (refreshError) {
-                // 刷新失败，已经跳转到登录页
                 return Promise.reject(refreshError)
-            } finally {
-                isRefreshing = false
             }
         }
 

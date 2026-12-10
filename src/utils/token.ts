@@ -2,14 +2,24 @@ import { TOKEN_KEYS, type LoginResponse } from './config'
 
 // Token 管理工具
 class TokenManager {
-    // 保存 token 信息
+    // Store token metadata only when explicitly provided (web sessions rely on HttpOnly cookies).
     setTokens(loginData: LoginResponse): void {
-        localStorage.setItem(TOKEN_KEYS.ACCESS_TOKEN, loginData.accessToken)
-        localStorage.setItem(TOKEN_KEYS.REFRESH_TOKEN, loginData.refreshToken)
-        localStorage.setItem(TOKEN_KEYS.TOKEN_TYPE, loginData.tokenType)
+        if (loginData.accessToken) {
+            localStorage.setItem(TOKEN_KEYS.ACCESS_TOKEN, loginData.accessToken)
+        }
+        if (loginData.refreshToken) {
+            localStorage.setItem(TOKEN_KEYS.REFRESH_TOKEN, loginData.refreshToken)
+        }
+        if (loginData.tokenType) {
+            localStorage.setItem(TOKEN_KEYS.TOKEN_TYPE, loginData.tokenType)
+        }
         localStorage.setItem(TOKEN_KEYS.USER_ID, loginData.userId)
-        localStorage.setItem(TOKEN_KEYS.USERNAME, loginData.username)
-        localStorage.setItem(TOKEN_KEYS.NICKNAME, loginData.nickname)
+        if (loginData.username !== undefined) {
+            localStorage.setItem(TOKEN_KEYS.USERNAME, loginData.username)
+        }
+        if (loginData.nickname !== undefined) {
+            localStorage.setItem(TOKEN_KEYS.NICKNAME, loginData.nickname)
+        }
     }
 
     // 更新 access token

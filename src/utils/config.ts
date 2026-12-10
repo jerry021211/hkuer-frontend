@@ -10,11 +10,13 @@ export interface ApiResponse<T = any> {
     message?: string
 }
 
-// 登录响应数据
+// Login and refresh response payload.
+// Tokens are delivered via HttpOnly cookies by default, so token fields are omitted from JSON bodies.
 export interface LoginResponse {
-    accessToken: string
-    refreshToken: string
-    tokenType: string
+    accessToken?: string
+    refreshToken?: string
+    tokenType?: string
+    accessExpiresAt?: number
     userId: string
     username: string
     nickname: string

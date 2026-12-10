@@ -1,4 +1,4 @@
-import { api } from './request'
+import { api, notifySessionExpired } from './request'
 import { API_BASE_URL } from './config'
 
 // 用户信息接口
@@ -145,8 +145,9 @@ export async function logout(): Promise<void> {
         // 即使调用失败，也清除本地缓存
         console.error('退出登录失败:', error)
     } finally {
-        // 清除本地用户信息缓存
+        // Clear local display cache, expiry marker, and broadcast logout to sibling tabs.
         clearCachedUserInfo()
+        notifySessionExpired()
     }
 }
 
