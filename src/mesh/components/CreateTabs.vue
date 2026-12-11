@@ -1,5 +1,18 @@
 <script setup lang="ts">
-defineProps<{kind:string}>()
-const tabs=[['qa','问答'],['job','求职'],['life','生活'],['market','二手'],['rental','租房/找房']]
+import { useRouter } from 'vue-router'
+import { CREATABLE_LINES, HlSegmented } from '@/design'
+defineProps<{ kind: string }>()
+const router = useRouter()
+const options = CREATABLE_LINES.map(line => ({
+    value: line.key, line: line.key, label: line.key === 'rental' ? '租房/找房' : line.label
+}))
 </script>
-<template><nav class="create-tabs" aria-label="发布类型"><RouterLink v-for="tab in tabs" :key="tab[0]" :to="'/create/'+tab[0]" :class="{selected:kind===tab[0]}">{{tab[1]}}</RouterLink></nav></template>
+<template>
+    <nav class="composer-tabs" aria-label="发布类型">
+        <HlSegmented :model-value="kind" :options="options" aria-label="发布类型" @update:model-value="router.push('/create/' + $event)" />
+    </nav>
+</template>
+<style scoped>
+.composer-tabs { min-width: 0; }
+@media (max-width: 1023.98px) { .composer-tabs :deep(.hl-segmented__item) { min-height: 44px; } }
+</style>

@@ -1,0 +1,122 @@
+/* Scoped base styling for DingDing Pop surfaces and teleported overlays. */
+.hl-app,
+.hl-layer {
+    font-family: var(--hl-font-sans);
+    font-size: var(--hl-text-md);
+    line-height: 1.55;
+    color: var(--hl-ink);
+    -webkit-font-smoothing: antialiased;
+    box-sizing: border-box;
+}
+
+.hl-app *,
+.hl-app *::before,
+.hl-app *::after,
+.hl-layer *,
+.hl-layer *::before,
+.hl-layer *::after {
+    box-sizing: border-box;
+}
+
+.hl-app {
+    min-height: 100dvh;
+    background: var(--hl-canvas) radial-gradient(var(--hl-dot) 1.5px, transparent 1.5px) 0 0 / 24px 24px;
+    color: var(--hl-ink);
+    font-family: var(--hl-font-sans);
+    font-size: var(--hl-text-md);
+    transition: background-color var(--hl-dur-state) var(--hl-ease-out), color var(--hl-dur-state) var(--hl-ease-out);
+}
+
+.hl-app a,
+.hl-layer a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.hl-app button,
+.hl-layer button,
+.hl-app input,
+.hl-layer input,
+.hl-app textarea,
+.hl-layer textarea,
+.hl-app select,
+.hl-layer select {
+    font-family: inherit;
+    color: inherit;
+}
+
+.hl-app :focus-visible,
+.hl-layer :focus-visible {
+    outline: none;
+    box-shadow: var(--hl-focus-ring);
+}
+
+.hl-mono {
+    font-family: var(--hl-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.hl-display {
+    font-family: var(--hl-font-display);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+}
+
+/* HK minibus-sign kind label: vibrant top band + crisp CJK label below. */
+.hl-minibus-tag {
+    display: inline-flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 8px;
+    border: var(--hl-sticker-border);
+    background: var(--hl-surface);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    vertical-align: middle;
+}
+
+.hl-minibus-tag::before {
+    content: "";
+    display: block;
+    height: 4px;
+    background: var(--hl-line-fill);
+}
+
+.hl-minibus-tag > span {
+    padding: 3px 7px 4px;
+    color: var(--hl-ink);
+}
+
+/* Tactile hover lift / press sink utility for pop interactive surfaces. */
+.hl-tactile {
+    transition:
+        transform var(--hl-dur-press) var(--hl-ease-out),
+        box-shadow var(--hl-dur-press) var(--hl-ease-out),
+        border-color var(--hl-dur-state) var(--hl-ease-out),
+        background-color var(--hl-dur-state) var(--hl-ease-out);
+}
+
+@media (hover: hover) {
+    .hl-tactile:hover:not(:disabled) {
+        transform: translate(-2px, -2px);
+    }
+}
+
+.hl-tactile:active:not(:disabled) {
+    transform: translate(2px, 2px);
+}
+
+.hl-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

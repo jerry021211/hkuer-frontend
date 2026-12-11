@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { social, type Conversation, type ChatMessage } from '../social-api'
-import { meshUser, authDialog } from '../session'
-import MeshIcon from '../components/MeshIcon.vue'
-const route = useRoute(),
-    router = useRouter(),
-    id = computed(() => String(route.params.id || '')),
-    conversations = ref<Conversation[]>([]),
-    messages = ref<ChatMessage[]>([]),
-    draft = ref(''),
-    busy = ref(false),
-    error = ref(''),
-    historyEnd = ref(false),
-    scroll = ref<HTMLElement>(),
-    pendingClient = ref(''),
-    pendingText = ref('')
-const selected = computed(() => conversations.value.find((c) => c.id === id.value))
+import { HlAvatar, HlBadge, HlButton, HlCard, HlIcon, HlSegmented, HlState, HlTextarea, HlTicket, refreshUnreadCounts, toast } from '@/design'
+import { useUnread } from '@/design/shell/HlAppShell.vue'
+import { social, type ChatMessage, type Conversation } from '../social-api'
+import { authDialog, meshUser } from '../session'
+
+const route = useRoute(), router = useRouter()
+const inboxTabs = useUnread()
+const id = computed(() => String(route.params.id || ''))
+const conversations = ref<Conversation[]>([]), messages = ref<ChatMessage[]>([])
+const selected = computed(() => conversations.value.find(c => c.id === id.value))
+const draft = ref(''), error = ref(''), busy = ref(false), historyBusy = ref(false), historyEnd = ref(false)
+const scroll = ref<HTMLElement>()
+let pending: { text: string, clientId: string } | undefined
+let sequence = 0
+let timer: ReturnType<typeof setInterval>
 function chatTime(value:string,relative=false){
     const date=new Date(value),now=new Date(),days=Math.floor((now.getTime()-date.getTime())/86400000)
     if(Number.isNaN(date.getTime()))return ''
@@ -24,92 +23,174 @@ function chatTime(value:string,relative=false){
     if(relative&&days>0)return days+'天前'
     return date.toDateString()===now.toDateString()?date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):date.toLocaleDateString('zh-CN',{month:'long',day:'numeric'})
 }
-let timer: ReturnType<typeof setInterval> | undefined,
-    sequence = 0
+
 async function load() {
-    if (!meshUser.value) return
     const request = ++sequence
+    if (!meshUser.value) return
+    const thread = id.value
     try {
-        conversations.value = await social.conversations()
-        if (id.value) {
-            const rows = await social.messages(id.value)
+        const list = await social.conversations()
+        if (request !== sequence) return
+        conversations.value = list
+        if (thread) {
+            const rows = await social.messages(thread)
             if (request !== sequence) return
             const latest = messages.value.at(-1)?.id
-            messages.value = [...new Map([...messages.value, ...rows].map((m) => [m.id, m])).values()].sort(
-                (a, b) => a.id.length - b.id.length || a.id.localeCompare(b.id)
-            )
-            await social.read(id.value, rows.at(-1)?.id || '0')
+            const merged = new Map([...messages.value, ...rows].map(m => [m.id, m]))
+            messages.value = [...merged.values()].sort((a,b) => a.id.length - b.id.length || a.id.localeCompare(b.id))
             if (latest !== rows.at(-1)?.id) {
                 await nextTick()
-                scroll.value?.scrollTo({ top: scroll.value.scrollHeight, behavior: 'smooth' })
+                scroll.value?.scrollTo({ top: scroll.value.scrollHeight })
             }
+            if (request !== sequence) return
+            await social.read(thread, rows.at(-1)?.id || '0')
+            if (request !== sequence) return
+            if (selected.value) selected.value.unread = 0
+            void refreshUnreadCounts()
         }
         error.value = ''
     } catch (e) {
-        error.value = (e as Error).message
+        if (request === sequence) error.value = (e as Error).message
     }
 }
-watch(
-    () => [id.value, meshUser.value?.userId],
-    () => {
-        messages.value = []
-        historyEnd.value = false
-        load()
-    },
-    { immediate: true }
-)
-onMounted(
-    () =>
-        (timer = setInterval(() => {
-            if (document.visibilityState === 'visible' && !busy.value) load()
-        }, 5000))
-)
-onUnmounted(() => clearInterval(timer))
+watch([id, () => meshUser.value?.userId], () => {
+    messages.value = []
+    conversations.value = []
+    historyEnd.value = false
+    pending = undefined
+    draft.value = ''
+    error.value = ''
+    void load()
+}, { immediate: true })
+onMounted(() => {
+    timer = setInterval(() => {
+        if (document.visibilityState === 'visible' && !busy.value) void load()
+    }, 5000)
+})
+onUnmounted(() => { ++sequence; clearInterval(timer) })
+
 async function earlier() {
-    if (!id.value || !messages.value[0]) return
+    const first = messages.value[0], thread = id.value
+    if (!first || !thread || historyBusy.value) return
+    historyBusy.value = true
     try {
-        const rows = await social.messages(id.value, messages.value[0].id)
+        const rows = await social.messages(thread, first.id)
+        if (thread !== id.value || !meshUser.value) return
         messages.value = [...rows, ...messages.value]
         historyEnd.value = rows.length < 50
     } catch (e) {
-        error.value = (e as Error).message
+        toast.error((e as Error).message)
+    } finally {
+        historyBusy.value = false
     }
 }
 async function send() {
-    if (!draft.value.trim() || busy.value || !id.value) return
+    const text = draft.value, thread = id.value
+    if (!text.trim() || busy.value || !thread) return
+    if (pending?.text !== text) pending = { text, clientId: crypto.randomUUID() }
     busy.value = true
-    const text = draft.value
-    if (pendingText.value !== text) {
-        pendingClient.value = crypto.randomUUID()
-        pendingText.value = text
-    }
     try {
-        await social.send(id.value, text, pendingClient.value)
-        draft.value = ''
-        pendingClient.value = ''
-        pendingText.value = ''
+        await social.send(thread, text, pending.clientId)
+        void refreshUnreadCounts()
+        if (thread !== id.value) return
+        if (draft.value === text) draft.value = ''
+        pending = undefined
         await load()
     } catch (e) {
-        error.value = (e as Error).message
+        toast.error((e as Error).message)
     } finally {
         busy.value = false
     }
 }
+function onEnter(event: KeyboardEvent) {
+    if (event.isComposing) return
+    event.preventDefault()
+    void send()
+}
 </script>
+
 <template>
-    <section class="chat-page" :class="{'chat-detail-page':!!id}">
-        <div v-if="!meshUser" class="empty"><h3>登录后查看私信</h3><button class="primary" @click="authDialog='login'">登录</button></div>
-        <template v-else>
-            <aside v-if="!id" class="conversation-list"><h1>🗨️ 我的消息</h1>
-                <RouterLink v-for="c in conversations" :key="c.id" :to="'/chat/'+c.id"><span class="avatar"><img v-if="c.contextImage || c.peerAvatar" :src="c.contextImage || c.peerAvatar" alt=""/><span v-else>{{c.peerName?.slice(0,1)}}</span></span><span class="conversation-text"><strong>{{c.contextTitle ? c.peerName+' · '+c.contextTitle : c.peerName}}</strong><small>{{c.lastMessage || '开始聊天'}}</small><small v-if="c.contextPrice!=null" class="context-price">HKD {{c.contextPrice}}</small></span><span class="conversation-meta"><small>{{chatTime(c.updatedAt,true)}}</small><b v-if="c.unread" class="unread">{{c.unread}}</b></span></RouterLink>
-                <div v-if="!conversations.length" class="empty"><MeshIcon name="chat"/><p>暂无消息</p><small>在商品详情页点击“联系卖家”发起对话</small><RouterLink to="/marketplace" class="primary">去逛逛</RouterLink></div>
-            </aside>
-            <div v-else class="chat-thread">
-                <header class="chat-title"><button aria-label="返回会话列表" @click="router.push('/chat')"><MeshIcon name="arrow"/></button><img v-if="selected?.contextImage || selected?.peerAvatar" :src="selected.contextImage || selected.peerAvatar" class="chat-context-image" alt=""/><div><RouterLink v-if="selected?.contextTitle" :to="{path:selected.contextKind==='rental'?'/rental':'/marketplace',query:{id:selected.contextPostId}}"><strong>{{selected.contextTitle}}</strong> ↗</RouterLink><strong v-else>{{selected?.peerName || '私信'}}</strong><RouterLink v-if="selected" :to="'/u/'+selected.peerId" class="chat-peer">{{selected.contextTitle?(selected.contextKind==='market'?'卖家: ':'发布者: '):''}}{{selected.peerName}}</RouterLink></div></header>
-                <div ref="scroll" class="chat-messages"><button v-if="messages.length>=50 && !historyEnd" @click="earlier">加载更早消息</button><div v-for="m in messages" :key="m.id" class="message-row" :class="{mine:m.senderId===meshUser.userId}"><RouterLink v-if="m.senderId!==meshUser.userId" :to="'/u/'+m.senderId" class="avatar"><img v-if="selected?.peerAvatar" :src="selected.peerAvatar" alt=""/><span v-else>{{selected?.peerName?.slice(0,1)}}</span></RouterLink><div class="message-bubble"><p>{{m.content}}</p><small>{{m.senderId===meshUser.userId?(m.readByPeer?'已读 ':'未读 '):''}}{{chatTime(m.createdAt)}}</small></div></div><p v-if="!messages.length" class="empty">打个招呼吧</p></div>
-                <form class="chat-compose" @submit.prevent="send"><textarea v-model="draft" rows="1" maxlength="2000" aria-label="消息内容" placeholder="输入消息..." @keydown.enter.exact="(e:KeyboardEvent)=>{if(!e.isComposing){e.preventDefault();send()}}"/><button aria-label="发送消息" :disabled="busy||!draft.trim()"><MeshIcon name="send"/></button></form>
-            </div>
-            <p v-if="error" class="error" role="alert">{{error}} <button @click="load">重试</button></p>
-        </template>
+    <section class="inbox" :class="{ active: !!id }">
+        <HlCard class="rail" variant="tile">
+            <h1 class="hl-display">收件箱</h1>
+            <HlSegmented model-value="/chat" :options="inboxTabs" aria-label="收件箱" @update:model-value="router.push($event)" />
+            <HlState v-if="!meshUser" kind="gated" title="登录后查看私信" action-label="登录" @action="authDialog='login'" />
+            <template v-else>
+                <RouterLink v-for="c in conversations" :key="c.id" :to="'/chat/'+c.id" class="conversation" :class="{ selected: c.id===id }">
+                    <HlAvatar :name="c.peerName" :src="c.contextImage || c.peerAvatar" :size="40" />
+                    <span class="summary"><strong>{{ c.peerName }}</strong><small>{{ c.contextTitle || c.lastMessage || '开始聊天' }}</small></span>
+                    <span class="meta"><time>{{ chatTime(c.updatedAt,true) }}</time><HlBadge v-if="c.unread" :count="c.unread" /></span>
+                </RouterLink>
+                <HlState v-if="!conversations.length && !error" title="暂无会话" action-label="逛逛集市" @action="router.push('/marketplace')" />
+            </template>
+        </HlCard>
+        <HlCard v-if="!id" class="prompt"><HlState title="选择一个会话" description="从左侧列表打开私信。" /></HlCard>
+        <HlCard v-else class="thread">
+            <header class="thread-head">
+                <HlButton icon-only variant="ghost" aria-label="返回会话列表" @click="router.push('/chat')"><HlIcon name="arrow" /></HlButton>
+                <RouterLink v-if="selected" :to="'/u/'+selected.peerId"><HlAvatar :src="selected.peerAvatar" :name="selected.peerName" /> {{ selected.peerName }}</RouterLink>
+                <strong v-else>私信</strong>
+            </header>
+            <HlState v-if="!meshUser" kind="gated" title="登录后查看私信" action-label="登录" @action="authDialog='login'" />
+            <template v-else>
+                <RouterLink v-if="selected?.contextTitle" :to="{path:selected.contextKind==='rental'?'/rental':'/marketplace',query:{id:selected.contextPostId}}">
+                    <HlTicket class="deal" :line="selected.contextKind==='rental'?'rental':'market'">
+                        <img v-if="selected.contextImage" :src="selected.contextImage" alt="" />
+                        <strong>{{ selected.contextTitle }}</strong>
+                        <b v-if="selected.contextPrice!=null" class="hl-mono">HK${{ selected.contextPrice }}</b><HlIcon name="chevronRight" />
+                    </HlTicket>
+                </RouterLink>
+                <div ref="scroll" class="messages" role="log" aria-label="聊天记录">
+                    <HlButton v-if="messages.length>=50 && !historyEnd" :loading="historyBusy" @click="earlier">加载更早消息</HlButton>
+                    <div v-for="m in messages" :key="m.id" class="message" :class="{ mine:m.senderId===meshUser.userId }">
+                        <RouterLink v-if="m.senderId!==meshUser.userId" :to="'/u/'+m.senderId" :aria-label="selected?.peerName || '查看主页'"><HlAvatar :src="selected?.peerAvatar" :name="selected?.peerName" :size="32" /></RouterLink>
+                        <div class="bubble"><p>{{ m.content }}</p><small>
+                            <template v-if="m.senderId===meshUser.userId"><HlIcon v-if="m.readByPeer" name="check" :size="13" />{{ m.readByPeer?'已读':'未读' }} · </template>{{ chatTime(m.createdAt) }}
+                        </small></div>
+                    </div>
+                    <HlState v-if="!messages.length && !error" title="打个招呼吧" />
+                </div>
+                <form class="compose" @submit.prevent="send">
+                    <HlTextarea v-model="draft" :rows="1" :maxlength="2000" aria-label="消息内容" placeholder="输入消息…" @keydown.enter.exact="onEnter" />
+                    <HlButton type="submit" variant="primary" icon-only aria-label="发送消息" :loading="busy" :disabled="!draft.trim()"><HlIcon name="send" /></HlButton>
+                </form>
+            </template>
+        </HlCard>
+        <HlState v-if="error" class="load-error" kind="error" :description="error" action-label="重试" @action="load" />
     </section>
 </template>
+<style scoped>
+.inbox { display:grid; grid-template-columns:320px minmax(0,1fr); gap:var(--hl-space-4); align-items:start; }
+.rail,.thread,.prompt { min-width:0; padding:var(--hl-space-4); }
+.rail { max-height:76dvh; overflow:auto; }
+.rail h1 { margin:0 0 var(--hl-space-3); }
+.conversation,.thread-head,.thread-head a,.message,.compose,.deal :deep(.hl-ticket__body) { display:flex; align-items:center; gap:var(--hl-space-2); }
+.conversation { padding:var(--hl-space-3) var(--hl-space-1); border-bottom:var(--hl-card-border); }
+.conversation.selected { background:var(--hl-qa-soft); }
+.summary { display:grid; flex:1; min-width:0; }
+.summary > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.meta { display:grid; justify-items:end; gap:var(--hl-space-1); }
+time,.summary small { color:var(--hl-ink-3); font-size:var(--hl-text-xs); }
+.thread { display:flex; flex-direction:column; gap:var(--hl-space-2); height:clamp(420px,75dvh,850px); }
+.thread-head { font-weight:800; }
+.deal :deep(.hl-ticket__body) { background:var(--hl-line-soft); }
+.deal img { width:40px; height:40px; object-fit:cover; border-radius:var(--hl-radius-sm); }
+.deal strong { flex:1; min-width:0; overflow-wrap:anywhere; }
+.deal b { color:var(--hl-line-text); }
+.messages { flex:1; min-height:0; overflow:auto; background:var(--hl-surface-sunken); border-radius:var(--hl-radius-md); padding:var(--hl-space-3); }
+.message { align-items:flex-end; margin:var(--hl-space-2) 0; }
+.mine { justify-content:flex-end; }
+.bubble { max-width:80%; overflow-wrap:anywhere; border:var(--hl-border-subtle,var(--hl-card-border)); border-radius:var(--hl-radius-md); padding:var(--hl-space-2) var(--hl-space-3); background:var(--hl-surface); }
+.bubble p { margin:0; white-space:pre-wrap; }
+.mine .bubble { background:var(--hl-primary-bg); color:var(--hl-on-primary); }
+.bubble small { font-size:var(--hl-text-xs); }
+.compose { position:sticky; bottom:0; padding:var(--hl-space-2); border:var(--hl-card-border); border-radius:var(--hl-radius-card); background:var(--hl-surface); }
+.compose :deep(textarea) { flex:1; min-width:0; min-height:44px; resize:none; }
+.load-error { grid-column:1/-1; }
+@media(max-width:1023.98px) {
+    .inbox { grid-template-columns:minmax(0,1fr); }
+    .rail { max-height:none; }
+    .active .rail,.prompt { display:none; }
+    .thread { height:100dvh; border-radius:0; padding-bottom:max(var(--hl-space-2),env(safe-area-inset-bottom)); }
+}
+</style>

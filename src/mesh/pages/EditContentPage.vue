@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { HlSkeleton, HlState } from '@/design'
 import { useRoute } from 'vue-router'
 import { contentApi, type MeshPost } from '../api'
 import { meshUser, authDialog } from '../session'
@@ -21,9 +22,11 @@ async function load() {
 watch(() => [route.params.id, meshUser.value?.userId], load, { immediate: true })
 </script>
 <template>
-    <div v-if="!meshUser" class="panel empty"><p>登录后编辑自己的内容</p><button class="primary" @click="authDialog='login'">登录</button></div>
-    <div v-else-if="error" class="panel empty"><p class="error" role="alert">{{error}}</p><button @click="load">重试</button><RouterLink to="/profile/posts">返回个人中心</RouterLink></div>
-    <a-skeleton v-else-if="loading || !post" active />
+    <HlState v-if="!meshUser" kind="gated" title="登录后编辑自己的内容" description="使用发布这条内容的账号登录" action-label="登录" @action="authDialog = 'login'" />
+    <HlState v-else-if="error" kind="error" :description="error" action-label="重试" @action="load">
+        <RouterLink to="/profile/posts">返回个人中心</RouterLink>
+    </HlState>
+    <HlSkeleton v-else-if="loading || !post" height="12rem" />
     <CommerceCreatePage v-else-if="['market','rental'].includes(post.kind)" :key="post.id" :initial="post" />
     <CreatePage v-else :key="post.id" :initial="post" />
 </template>

@@ -7,8 +7,25 @@ import { getUserType } from '@/api/user'
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(_to, _from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
+    return { top: 0 }
+  },
   routes: [
     meshRoutes,
+    { path: '/user/home', redirect: '/home', meta: { requiresAuth: false } },
+    { path: '/user/schoollife/:page?', redirect: '/life', meta: { requiresAuth: false } },
+    { path: '/user/learningexchange/:page?', redirect: '/home', meta: { requiresAuth: false } },
+    { path: '/user/employment/:page?', redirect: '/jobs', meta: { requiresAuth: false } },
+    { path: '/user/intership/:page?', redirect: '/jobs', meta: { requiresAuth: false } },
+    {
+      path: '/user/pay-success',
+      name: 'pay-success',
+      meta: { requiresAuth: true },
+      component: () => import('@/views/user/components/PaySuccess.vue')
+    },
     {
       ...userHomeRoutes,
       meta: { requiresAuth: true }
@@ -47,11 +64,11 @@ router.beforeEach(async (to: RouteLocationNormalized, from: RouteLocationNormali
           } else {
             // 非管理员，重定向到首页
             console.warn('Access denied: Admin privileges required')
-            next({ path: '/user/home' })
+            next({ path: '/home' })
           }
         } catch (error) {
           console.error('Failed to verify admin status:', error)
-          next({ path: '/user/home' })
+          next({ path: '/home' })
         }
       } else {
         // 不需要管理员权限，继续访问

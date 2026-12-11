@@ -1,57 +1,159 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
+import { useRoute, useRouter } from 'vue-router'
+import { HlAvatar, HlButton, HlCard, HlChip, HlIcon, HlImage, HlSkeleton, HlStars, HlState, toast } from '@/design'
 import { contentApi, dateText, type MeshPost } from '../api'
 import { requireSession, meshUser } from '../session'
-import MeshIcon from './MeshIcon.vue'
 import ContentComments from './ContentComments.vue'
 import ContentManagement from './ContentManagement.vue'
-const props=defineProps<{id:string;modal?:boolean}>()
-const emit=defineEmits<{close:[];changed:[]}>()
-const router=useRouter(), post=ref<MeshPost>(), error=ref(''), busy=ref(false), imageIndex=ref(0)
-let sequence=0
-const job=computed(()=>post.value?.kind==='job')
-const category=computed(()=>({'求职经验':'经验分享','内推':'内推机会','招聘':'岗位信息','简历':'简历互评','行业资讯':'行业洞察'}[post.value?.category || ''] || post.value?.category))
-const body=computed(()=>{const d=new DOMParser().parseFromString(post.value?.content||'','text/html');d.querySelectorAll('img').forEach(n=>n.remove());return d.body.innerHTML})
-async function load(){
-    const current=++sequence;error.value=''
-    try{const result=await contentApi.detail(props.id);if(current===sequence)post.value=result}
-    catch(e){if(current===sequence)error.value=(e as Error).message}
+
+const props = defineProps<{ id: string; modal?: boolean }>()
+const emit = defineEmits<{ close: []; changed: [] }>()
+const router = useRouter()
+const route = useRoute()
+const post = ref<MeshPost>()
+const error = ref('')
+const busy = ref(false)
+const ding = ref<'like' | 'favorite'>()
+const imageIndex = ref(0)
+const job = computed(() => post.value ? post.value.kind === 'job' : route.meta.section === 'job')
+const line = computed(() => job.value ? 'job' : 'life')
+const listPath = computed(() => job.value ? '/jobs' : '/life')
+const labels: Record<string, string> = { 求职经验: '经验分享', 内推: '内推机会', 招聘: '岗位信息', 简历: '简历互评', 行业资讯: '行业洞察' }
+const category = computed(() => labels[post.value?.category || ''] || post.value?.category || (job.value ? '求职' : '生活'))
+const body = computed(() => {
+    const doc = new DOMParser().parseFromString(post.value?.content || '', 'text/html')
+    doc.querySelectorAll('img').forEach(img => img.remove())
+    return doc.body.innerHTML
+})
+let sequence = 0
+async function load() {
+    const stamp = ++sequence
+    error.value = ''
+    try {
+        const result = await contentApi.detail(props.id)
+        if (stamp === sequence) {
+            post.value = result
+            imageIndex.value = Math.min(imageIndex.value, Math.max(0, (result.images?.length || 0) - 1))
+        }
+    } catch (e) { if (stamp === sequence) error.value = (e as Error).message }
 }
-watch(()=>[props.id,meshUser.value?.userId],()=>{post.value=undefined;imageIndex.value=0;load()},{immediate:true})
-async function action(kind:'like'|'favorite'){
-    if(!post.value||busy.value||!requireSession())return
-    busy.value=true
-    try{await (kind==='like'?contentApi.like(post.value.id,!post.value.liked):contentApi.favorite(post.value.id,!post.value.favorited));await load();emit('changed')}
-    catch(e){message.error((e as Error).message)}finally{busy.value=false}
+watch(() => [props.id, meshUser.value?.userId], () => {
+    post.value = undefined
+    imageIndex.value = 0
+    void load()
+}, { immediate: true })
+async function action(kind: 'like' | 'favorite') {
+    const p = post.value
+    if (!p || p.status !== 1 || busy.value || !requireSession()) return
+    const field = kind === 'like' ? 'liked' : 'favorited'
+    const count = kind === 'like' ? 'likeCount' : 'favoriteCount'
+    const previous = !!p[field]
+    const oldCount = p[count] || 0
+    p[field] = !previous
+    p[count] = Math.max(0, oldCount + (previous ? -1 : 1))
+    busy.value = true
+    ding.value = kind
+    try {
+        await contentApi[kind](p.id, !previous)
+        await load()
+        emit('changed')
+    } catch (e) {
+        p[field] = previous
+        p[count] = oldCount
+        toast.error((e as Error).message)
+    } finally { busy.value = false }
 }
-function close(){if(props.modal)emit('close');else router.push(job.value?'/jobs':'/life')}
-function removed(){emit('changed');close()}
-function slide(direction:number){const count=post.value?.images.length||0;if(count)imageIndex.value=(imageIndex.value+direction+count)%count}
+function removed() {
+    emit('changed')
+    if (props.modal) emit('close')
+    else router.push(listPath.value)
+}
+function slide(step: number) {
+    const count = post.value?.images?.length || 0
+    if (count) imageIndex.value = (imageIndex.value + step + count) % count
+}
 </script>
 <template>
-    <div class="discovery-detail" :class="{'discovery-detail-modal':modal,'discovery-detail-page':!modal,'job-detail':job,'has-images':!!post?.images.length}">
-        <div v-if="error" class="empty"><p class="error" role="alert">{{error}}</p><button @click="load">重试</button><button @click="close">返回</button></div><a-skeleton v-else-if="!post" active/>
-        <template v-else>
-            <button v-if="!modal" class="discovery-back" aria-label="返回列表" @click="close"><MeshIcon name="arrow"/></button>
-            <div class="discovery-detail-visual" :class="{'job-placeholder':job&&!post.images.length}">
-                <template v-if="post.images.length"><img :src="post.images[imageIndex]" :alt="post.title"/><template v-if="post.images.length>1"><button class="gallery-prev" aria-label="上一张图片" @click="slide(-1)">‹</button><button class="gallery-next" aria-label="下一张图片" @click="slide(1)">›</button><span class="gallery-counter">{{imageIndex+1}} / {{post.images.length}}</span></template></template>
-                <template v-else><small>{{category}}</small><strong>{{post.company||post.title}}</strong><span v-if="post.role">{{post.role}}</span></template>
-            </div>
-            <div class="discovery-detail-copy">
-                <header v-if="modal" class="discovery-author-bar"><RouterLink v-if="post.authorId" :to="'/u/'+post.authorId" @click="emit('close')"><span class="avatar"><img v-if="post.authorAvatar" :src="post.authorAvatar" alt=""/><span v-else>{{post.authorName?.slice(0,1)}}</span></span>{{post.authorName}}</RouterLink><span v-else class="anonymous-author"><span class="avatar">?</span>{{post.authorName}}</span><small v-if="job" class="discovery-category">{{category}}</small><button aria-label="关闭详情" @click="close"><MeshIcon name="close"/></button></header>
-                <div class="discovery-detail-scroll">
-                    <div class="discovery-detail-text"><div class="discovery-detail-title"><h1>{{post.title}}</h1><span v-if="post.rating" class="detail-stars" :aria-label="post.rating+'星'"><span v-for="n in 5" :key="n" :class="{filled:n<=post.rating}">★</span></span></div>
-                        <div v-if="job&&(post.company||post.role)" class="company-strip">▣ {{post.company}}<span v-if="post.role"> · {{post.role}}</span></div>
-                        <div class="discovery-detail-tags"><RouterLink v-for="tag in post.tags" :key="tag" :to="'/tag/'+encodeURIComponent(tag)" @click="emit('close')"># {{tag}}</RouterLink></div>
-                        <div class="discovery-detail-body rich-content" v-html="body"/><p class="discovery-meta">{{dateText(post.createdAt)}} · {{post.viewCount||0}} 次浏览<span v-if="post.region"> · {{post.region}}</span></p>
+    <section class="feature" :data-line="line">
+        <HlButton v-if="modal" size="sm" @click="emit('close')">← 返回</HlButton>
+        <RouterLink v-else :to="listPath" class="return-link">← 返回{{ job ? '求职' : '生活' }}</RouterLink>
+        <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="load" />
+        <HlSkeleton v-else-if="!post" height="12rem" />
+        <div v-else class="canvas">
+            <HlCard variant="tile" :line="line" class="story">
+                <div v-if="post.images?.length" class="gallery">
+                    <HlImage :key="post.images[imageIndex]" :src="post.images[imageIndex]!" :alt="post.title" ratio="16 / 10" />
+                    <div v-if="post.images.length > 1" class="gallery-nav">
+                        <HlButton size="sm" icon-only aria-label="上一张图片" @click="slide(-1)"><HlIcon name="arrow" /></HlButton>
+                        <output class="hl-mono">{{ imageIndex + 1 }} / {{ post.images.length }}</output>
+                        <HlButton size="sm" icon-only aria-label="下一张图片" @click="slide(1)"><HlIcon name="chevronRight" /></HlButton>
                     </div>
-                    <div class="discovery-interactions"><RouterLink v-if="!modal&&post.authorId" class="discovery-inline-author" :to="'/u/'+post.authorId"><span class="avatar">{{post.authorName?.slice(0,1)}}</span>{{post.authorName}}</RouterLink><button :disabled="busy||post.status!==1" :class="{on:post.liked}" aria-label="点赞" @click="action('like')"><MeshIcon name="heart"/>{{post.likeCount||0}}</button><a href="#discovery-comments" aria-label="查看评论"><MeshIcon name="chat"/>{{post.commentCount||0}}</a><button class="discovery-save" :disabled="busy||post.status!==1" :class="{on:post.favorited}" aria-label="收藏" @click="action('favorite')"><MeshIcon name="bookmark"/></button></div>
-                    <ContentManagement v-if="post.own" :id="post.id" :status="post.status" @changed="removed"/>
-                    <div id="discovery-comments"><ContentComments v-if="post.status===1" :id="post.id" compact @changed="load();emit('changed')"/></div>
                 </div>
-            </div>
-        </template>
-    </div>
+                <div v-else-if="job" class="emblem"><strong class="hl-display">{{ (post.company || post.title).slice(0, 1) }}</strong><span>{{ post.company || category }}</span></div>
+                <div class="row">
+                    <HlChip :line="line" variant="minibus">{{ category }}</HlChip>
+                    <HlStars v-if="post.rating" :model-value="post.rating" />
+                </div>
+                <h1 class="hl-display">{{ post.title }}</h1>
+                <div v-if="job && (post.company || post.role)" class="row">
+                    <HlChip v-if="post.company" line="job" variant="soft">{{ post.company }}</HlChip>
+                    <HlChip v-if="post.role" line="job" variant="soft">{{ post.role }}</HlChip>
+                </div>
+                <div v-if="post.tags?.length" class="row tags">
+                    <RouterLink v-for="tag in post.tags" :key="tag" :to="'/tag/' + encodeURIComponent(tag)" @click="emit('close')">
+                        <HlChip :line="line" interactive>#{{ tag }}</HlChip>
+                    </RouterLink>
+                </div>
+                <div class="story-text" v-html="body" />
+            </HlCard>
+            <aside>
+                <HlCard :line="line" variant="tile" class="author">
+                    <div class="row"><HlAvatar :src="post.authorAvatar" :name="post.authorName" :size="40" />
+                        <RouterLink v-if="post.authorId" :to="'/u/' + post.authorId" @click="emit('close')"><strong>{{ post.authorName }}</strong></RouterLink>
+                        <strong v-else>{{ post.authorName }}</strong>
+                    </div>
+                    <time :datetime="post.createdAt">{{ dateText(post.createdAt) }}</time>
+                    <div class="stats">{{ post.viewCount || 0 }} 次浏览 <span v-if="post.region">· {{ post.region }}</span></div>
+                    <div class="row">
+                        <HlButton size="sm" :variant="post.liked ? 'line' : 'secondary'" :aria-pressed="!!post.liked" :disabled="busy || post.status !== 1"
+                            :class="{ 'hl-anim-ding': ding === 'like' }" @animationend="ding = undefined" @click="action('like')">
+                            <HlIcon name="heart" :size="16" />点赞 {{ post.likeCount || 0 }}
+                        </HlButton>
+                        <HlButton size="sm" :variant="post.favorited ? 'sun' : 'secondary'" :aria-pressed="!!post.favorited" :disabled="busy || post.status !== 1"
+                            :class="{ 'hl-anim-ding': ding === 'favorite' }" @animationend="ding = undefined" @click="action('favorite')">
+                            <HlIcon name="bookmark" :size="16" />收藏 {{ post.favoriteCount || 0 }}
+                        </HlButton>
+                        <a v-if="post.status === 1" href="#discovery-comments">评论 {{ post.commentCount || 0 }}</a>
+                    </div>
+                    <ContentManagement v-if="post.own" :id="post.id" :status="post.status" @changed="removed" />
+                </HlCard>
+            </aside>
+            <HlCard v-if="post.status === 1" id="discovery-comments"><ContentComments :id="post.id" compact @changed="load(); emit('changed')" /></HlCard>
+        </div>
+    </section>
 </template>
+<style scoped>
+.feature { min-width: 0; overflow-wrap: anywhere; }
+.return-link, .author a, .tags a { display: inline-flex; align-items: center; min-height: 44px; }
+.return-link { margin-bottom: var(--hl-space-2); font-weight: 700; }
+.canvas, .story, .author { display: grid; gap: var(--hl-space-4); min-width: 0; align-items: start; }
+.story h1 { margin: 0; font-size: var(--hl-text-3xl); }
+.story .hl-chip { white-space: normal; }
+.row, .gallery-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hl-space-2); }
+.gallery { position: relative; }
+.gallery :deep(img) { object-fit: contain; }
+.gallery-nav { margin-top: var(--hl-space-2); justify-content: center; }
+.gallery-nav button { min-width: 44px; }
+.emblem { display: flex; align-items: center; gap: var(--hl-space-4); padding: var(--hl-space-5); border-radius: var(--hl-radius-md); border: var(--hl-sticker-border); background: var(--hl-job-fill); color: var(--hl-job-on-fill); font-size: var(--hl-text-lg); }
+.emblem strong { font-size: var(--hl-text-4xl); }
+.story-text { white-space: pre-wrap; line-height: 1.75; min-width: 0; }
+.story-text :deep(pre) { white-space: pre-wrap; }
+.stats, .author time { color: var(--hl-ink-3); font-size: var(--hl-text-sm); }
+#discovery-comments { scroll-margin-top: calc(var(--hl-dock-height) + var(--hl-space-3)); }
+@media (min-width: 1024px) {
+    .canvas { grid-template-columns: minmax(0, 1fr) 320px; column-gap: var(--hl-space-5); }
+    .canvas aside { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: calc(var(--hl-dock-height) + var(--hl-space-4)); }
+    #discovery-comments { grid-column: 1; }
+}
+</style>

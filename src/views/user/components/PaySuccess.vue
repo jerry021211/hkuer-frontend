@@ -1,310 +1,57 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Result, Descriptions, Button } from 'ant-design-vue'
+import { HlButton, HlCounter, HlIcon, HlTicket } from '@/design'
 
-const route = useRoute()
-const router = useRouter()
-
-// 从 URL query 参数获取订单信息
-const orderId = computed(() => (route.query.orderId as string) || '未知订单号')
+const route = useRoute(), router = useRouter()
+const orderId = computed(() => String(route.query.orderId || '未知订单号'))
 const amount = computed(() => {
-  const amt = route.query.amount as string
-  return amt ? parseFloat(amt).toFixed(2) : '0.00'
+    const number = Number(route.query.amount)
+    return Number.isFinite(number) ? number.toFixed(2) : '—'
 })
 const payTime = computed(() => {
-  const time = route.query.payTime as string
-  if (time) {
-    return new Date(time).toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    })
-  }
-  return new Date().toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  })
+    const time = route.query.payTime ? new Date(String(route.query.payTime)) : new Date()
+    return Number.isNaN(time.getTime()) ? '—' : time.toLocaleString('zh-CN')
 })
-
-// 倒计时相关
 const countdown = ref(5)
-let timer: ReturnType<typeof setInterval> | null = null
-
-// 开始倒计时
-const startCountdown = () => {
-  countdown.value = 5
-  timer = setInterval(() => {
-    countdown.value--
-    if (countdown.value <= 0) {
-      clearTimer()
-      router.push('/user/home')
-    }
-  }, 1000)
-}
-
-// 清除定时器
-const clearTimer = () => {
-  if (timer) {
+let timer: ReturnType<typeof setInterval>
+function goHome() {
     clearInterval(timer)
-    timer = null
-  }
+    void router.replace('/home')
 }
-
-// 返回首页
-const handleGoHome = () => {
-  clearTimer()
-  router.push('/user/home')
-}
-
-// 查看订单（这里可以根据实际需求跳转到订单详情页）
-const handleViewOrder = () => {
-  clearTimer()
-  // 可以根据实际需求跳转到订单列表或订单详情页
-  router.push('/user/home')
-}
-
 onMounted(() => {
-  startCountdown()
+    timer = setInterval(() => {
+        if (--countdown.value <= 0) goHome()
+    }, 1000)
 })
-
-onBeforeUnmount(() => {
-  clearTimer()
-})
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <div class="pay-success-container">
-    <div class="pay-success-content">
-      <Result
-        status="success"
-        title="支付成功"
-        :sub-title="`感谢您的购买，订单处理中... (${countdown}秒后自动返回)`"
-      >
-        <template #extra>
-          <Descriptions
-            :column="1"
-            bordered
-            class="order-info"
-          >
-            <DescriptionsItem label="订单号">
-              {{ orderId }}
-            </DescriptionsItem>
-            <DescriptionsItem label="支付金额">
-              <span class="amount-highlight">¥{{ amount }}</span>
-            </DescriptionsItem>
-            <DescriptionsItem label="支付时间">
-              {{ payTime }}
-            </DescriptionsItem>
-          </Descriptions>
-
-          <div class="action-buttons">
-            <Button
-              type="primary"
-              size="large"
-              @click="handleGoHome"
-            >
-              返回首页
-            </Button>
-            <Button
-              type="default"
-              size="large"
-              @click="handleViewOrder"
-            >
-              查看订单
-            </Button>
-          </div>
-        </template>
-      </Result>
-    </div>
-  </div>
+    <main class="hl-app receipt-page">
+        <HlTicket line="qa" class="receipt">
+            <header><HlIcon name="check" :size="36" /><h1 class="hl-display">支付成功</h1></header>
+            <dl><dt>支付金额</dt><dd class="amount hl-mono">¥{{ amount }}</dd>
+                <dt>订单号</dt><dd class="hl-mono">{{ orderId }}</dd>
+                <dt>支付时间</dt><dd class="hl-mono">{{ payTime }}</dd></dl>
+            <template #stub><div class="return">
+                <p><HlCounter :value="countdown" /> 秒后返回首页</p>
+                <HlButton variant="primary" @click="goHome">返回首页</HlButton>
+                <HlButton @click="goHome">继续逛社区</HlButton>
+            </div></template>
+        </HlTicket>
+    </main>
 </template>
-
-<style scoped lang="scss">
-.pay-success-container {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-
-  .pay-success-content {
-    width: 100%;
-    max-width: 600px;
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-    padding: 40px 24px;
-    box-sizing: border-box;
-
-    :deep(.ant-result) {
-      padding: 0;
-
-      .ant-result-title {
-        font-size: 24px;
-        font-weight: 600;
-        color: #262626;
-        margin-bottom: 8px;
-      }
-
-      .ant-result-subtitle {
-        font-size: 14px;
-        color: #8c8c8c;
-        margin-bottom: 32px;
-      }
-
-      .ant-result-icon {
-        margin-bottom: 24px;
-
-        .anticon-check-circle {
-          color: #52c41a;
-          font-size: 72px;
-        }
-      }
-    }
-
-    .order-info {
-      margin: 24px 0 32px;
-      border-radius: 8px;
-      overflow: hidden;
-
-      :deep(.ant-descriptions-item-label) {
-        font-weight: 500;
-        color: #595959;
-        background-color: #fafafa;
-        width: 120px;
-      }
-
-      :deep(.ant-descriptions-item-content) {
-        color: #262626;
-      }
-    }
-
-    .amount-highlight {
-      color: #ff4d4f;
-      font-size: 18px;
-      font-weight: 600;
-    }
-
-    .action-buttons {
-      display: flex;
-      gap: 16px;
-      justify-content: center;
-      margin-top: 24px;
-
-      :deep(.ant-btn) {
-        min-width: 120px;
-        height: 40px;
-        border-radius: 6px;
-        font-size: 15px;
-        font-weight: 500;
-      }
-    }
-  }
-}
-
-// 移动端适配
-@media (max-width: 768px) {
-  .pay-success-container {
-    padding: 16px;
-    background: #fff;
-
-    .pay-success-content {
-      padding: 32px 20px;
-      border-radius: 8px;
-      box-shadow: none;
-
-      :deep(.ant-result) {
-        .ant-result-title {
-          font-size: 20px;
-        }
-
-        .ant-result-subtitle {
-          font-size: 13px;
-          margin-bottom: 24px;
-        }
-
-        .ant-result-icon {
-          margin-bottom: 20px;
-
-          .anticon-check-circle {
-            font-size: 64px;
-          }
-        }
-      }
-
-      .order-info {
-        margin: 20px 0 24px;
-
-        :deep(.ant-descriptions-item-label) {
-          width: 100px;
-          font-size: 13px;
-        }
-
-        :deep(.ant-descriptions-item-content) {
-          font-size: 13px;
-        }
-      }
-
-      .amount-highlight {
-        font-size: 16px;
-      }
-
-      .action-buttons {
-        flex-direction: column;
-        gap: 12px;
-        margin-top: 20px;
-
-        :deep(.ant-btn) {
-          width: 100%;
-          min-width: unset;
-          height: 44px;
-          font-size: 15px;
-        }
-      }
-    }
-  }
-}
-
-// 小屏幕手机适配
-@media (max-width: 480px) {
-  .pay-success-container {
-    padding: 12px;
-
-    .pay-success-content {
-      padding: 24px 16px;
-
-      :deep(.ant-result) {
-        .ant-result-title {
-          font-size: 18px;
-        }
-
-        .ant-result-subtitle {
-          font-size: 12px;
-        }
-
-        .ant-result-icon {
-          .anticon-check-circle {
-            font-size: 56px;
-          }
-        }
-      }
-
-      .order-info {
-        :deep(.ant-descriptions-item-label),
-        :deep(.ant-descriptions-item-content) {
-          font-size: 12px;
-        }
-      }
-    }
-  }
-}
+<style scoped>
+.receipt-page { min-height:100dvh; display:grid; place-items:center; padding:var(--hl-space-5); background-color:var(--hl-bg,var(--hl-canvas)); }
+.receipt { width:min(100%,480px); min-width:0; box-shadow:var(--hl-shadow-pop); }
+.receipt :deep(.hl-ticket__body) { padding:0; }
+header { display:flex; align-items:center; gap:var(--hl-space-3); border-bottom:var(--hl-sticker-border); padding:var(--hl-space-6); background:var(--hl-qa-fill); color:var(--hl-qa-on-fill); }
+h1,p { margin:0; }
+dl { margin:0; display:grid; gap:var(--hl-space-1); padding:var(--hl-space-6); }
+dt { color:var(--hl-ink-3); font-size:var(--hl-text-sm); }
+dd { margin:0 0 var(--hl-space-2); overflow-wrap:anywhere; }
+.amount { font-size:var(--hl-text-3xl); font-weight:800; }
+.return { width:100%; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:var(--hl-space-3); padding:var(--hl-space-2); }
+.return p { width:100%; text-align:center; }
 </style>

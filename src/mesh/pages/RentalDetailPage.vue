@@ -1,41 +1,156 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
+import { HlAvatar, HlButton, HlCard, HlChip, HlField, HlIcon, HlSelect, HlSkeleton, HlState, toast } from '@/design'
 import { api } from '@/utils/request'
 import { contentApi, plainText, dateText, type MeshPost } from '../api'
 import { social } from '../social-api'
 import { requireSession, meshUser } from '../session'
-import MeshIcon from '../components/MeshIcon.vue'
 import ContentManagement from '../components/ContentManagement.vue'
-const route=useRoute(),router=useRouter(),post=ref<MeshPost>(),matches=ref<MeshPost[]>([]),error=ref(''),matchError=ref(''),busy=ref(false),imageIndex=ref(0)
-const listing=computed(()=>post.value?.rentalType==='listing')
-let sequence=0
-async function load(){const stamp=++sequence;error.value='';try{const result=await contentApi.detail(String(route.params.id));if(result.kind!=='rental')throw Error('房源或室友需求不存在');if(stamp===sequence){post.value=result;loadMatches()}}catch(e){if(stamp===sequence)error.value=(e as Error).message}}
-async function loadMatches(){const id=post.value?.id;if(!id)return;matchError.value='';try{const result=await api.get<MeshPost[]>(`/java/mesh/public/rental/${id}/matches`);if(id===post.value?.id)matches.value=result}catch(e){if(id===post.value?.id)matchError.value=(e as Error).message}}
-watch(()=>[route.params.id,meshUser.value?.userId],()=>{post.value=undefined;matches.value=[];imageIndex.value=0;load()},{immediate:true})
-function slide(direction:number){const count=post.value?.images.length||0;if(count)imageIndex.value=(imageIndex.value+direction+count)%count}
-function rentalLink(p:MeshPost){return (p.rentalType==='listing'?'/rental/':'/roommates/')+p.id}
-async function contact(){if(!post.value?.authorId||busy.value||!requireSession())return;busy.value=true;try{router.push('/chat/'+await social.start(post.value.authorId,post.value.id))}catch(e){message.error((e as Error).message)}finally{busy.value=false}}
-async function status(value:string){if(!post.value||busy.value)return;busy.value=true;try{await api.post(`/java/mesh/content/${post.value.id}/status`,{status:value});await load()}catch(e){message.error((e as Error).message)}finally{busy.value=false}}
+import MatchMeter from '../components/MatchMeter.vue'
+import ImageViewer from '../components/ImageViewer.vue'
+import { rentalLabel, rentalPrice } from '../components/ListingCard.vue'
+
+const route = useRoute(), router = useRouter()
+const post = ref<MeshPost>(), matches = ref<MeshPost[]>([]), error = ref(''), matchError = ref('')
+const busy = ref(false), matching = ref(false), zoom = ref(false), ding = ref(false)
+const listing = computed(() => post.value?.rentalType === 'listing')
+const statuses = [{ value: 'active', label: '进行中' }, { value: 'closed', label: '已结束' }]
+let sequence = 0, matchSequence = 0
+async function load() {
+    const stamp = ++sequence
+    error.value = ''
+    try {
+        const result = await contentApi.detail(String(route.params.id))
+        if (result.kind !== 'rental') throw Error('房源或室友需求不存在')
+        if (stamp === sequence) { post.value = result; void loadMatches() }
+    } catch (e) { if (stamp === sequence) error.value = (e as Error).message }
+}
+async function loadMatches() {
+    const id = post.value?.id
+    if (!id) return
+    const stamp = ++matchSequence
+    matchError.value = ''
+    matching.value = true
+    try {
+        const result = await api.get<MeshPost[]>('/java/mesh/public/rental/' + id + '/matches')
+        if (stamp === matchSequence) matches.value = result
+    } catch (e) { if (stamp === matchSequence) matchError.value = (e as Error).message }
+    finally { if (stamp === matchSequence) matching.value = false }
+}
+watch(() => [route.params.id, meshUser.value?.userId], () => {
+    ++matchSequence
+    post.value = undefined
+    matches.value = []
+    zoom.value = false
+    void load()
+}, { immediate: true })
+function rentalLink(p: MeshPost) { return (p.rentalType === 'listing' ? '/rental/' : '/roommates/') + p.id }
+async function contact() {
+    const p = post.value
+    if (!p?.authorId || busy.value || !requireSession()) return
+    busy.value = true
+    try { await router.push('/chat/' + await social.start(p.authorId, p.id)) }
+    catch (e) { toast.error((e as Error).message) }
+    finally { busy.value = false }
+}
+async function status(value: string) {
+    const p = post.value
+    if (!p?.own || busy.value) return
+    const previous = p.listingStatus
+    p.listingStatus = value
+    busy.value = true
+    try { await api.post('/java/mesh/content/' + p.id + '/status', { status: value }); await load() }
+    catch (e) { p.listingStatus = previous; toast.error((e as Error).message) }
+    finally { busy.value = false }
+}
+async function favorite() {
+    const p = post.value
+    if (!p || busy.value || !requireSession()) return
+    const previous = !!p.favorited, count = p.favoriteCount || 0
+    p.favorited = !previous
+    p.favoriteCount = Math.max(0, count + (previous ? -1 : 1))
+    busy.value = true
+    ding.value = true
+    try { await contentApi.favorite(p.id, p.favorited) }
+    catch (e) { p.favorited = previous; p.favoriteCount = count; toast.error((e as Error).message) }
+    finally { busy.value = false }
+}
 </script>
 <template>
-    <article class="rental-detail-page" :class="{roommate:!listing}">
-        <div v-if="error" class="empty"><p class="error" role="alert">{{error}}</p><button @click="load">重试</button><RouterLink to="/rental">返回列表</RouterLink></div><a-skeleton v-else-if="!post" active/>
-        <template v-else>
-            <div v-if="listing" class="rental-detail-gallery"><img v-if="post.images.length" :src="post.images[imageIndex]" :alt="post.title"/><MeshIcon v-else name="home"/><RouterLink to="/rental" class="rental-back" aria-label="返回租房列表"><MeshIcon name="arrow"/></RouterLink><template v-if="post.images.length>1"><button class="gallery-prev" aria-label="上一张图片" @click="slide(-1)">‹</button><button class="gallery-next" aria-label="下一张图片" @click="slide(1)">›</button><div class="rental-gallery-dots"><button v-for="(_,i) in post.images" :key="i" :class="{active:i===imageIndex}" :aria-label="'查看第 '+(i+1)+' 张图片'" @click="imageIndex=i"/></div></template></div>
-            <header v-else class="roommate-hero"><RouterLink to="/rental" class="rental-back" aria-label="返回租房列表"><MeshIcon name="arrow"/></RouterLink><h1>{{post.title}}</h1><div class="rental-attributes"><span v-if="post.region">{{post.region}}</span><span v-if="post.gender">{{post.gender}}</span><span v-if="post.budgetMax">预算 HKD {{post.budgetMin||0}}–{{post.budgetMax}}</span></div></header>
-            <div class="rental-content-card">
-                <template v-if="listing"><div class="rental-price">{{post.negotiable||post.rent==null?'价格面议':'HKD '+post.rent}}<small>/ 月</small></div><h1>{{post.title}}</h1><div class="rental-attributes"><span v-if="post.region">⌖ {{post.region}}</span><span v-for="room in post.roomTypes" :key="room">{{room}}</span><span v-if="post.leaseTerm">{{post.leaseTerm}}</span><span v-if="post.moveIn">入住 {{post.moveIn}}</span></div></template>
-                <p v-if="listing" class="rental-detail-meta">{{dateText(post.createdAt)}}　 <MeshIcon name="eye"/>{{post.viewCount||0}} 浏览　<MeshIcon name="heart"/>{{post.likeCount||0}} 喜欢</p>
-                <h3>{{listing?'详细介绍':'个人简介'}}</h3><div class="rental-description">{{plainText(post.content)}}</div><div v-if="post.habits?.length" class="rental-attributes"><span v-for="habit in post.habits" :key="habit">{{habit}}</span></div>
-                <p v-if="!listing" class="rental-detail-meta">{{dateText(post.createdAt)}}　 <MeshIcon name="eye"/>{{post.viewCount||0}} 浏览</p>
-                <div class="rental-publisher"><RouterLink v-if="post.authorId" :to="'/u/'+post.authorId"><span class="avatar"><img v-if="post.authorAvatar" :src="post.authorAvatar" alt=""/><span v-else>{{post.authorName?.slice(0,1)}}</span></span>{{post.authorName}}</RouterLink><span v-else>{{post.authorName}}</span></div>
-                <button v-if="!post.own" class="primary rental-contact" :disabled="busy||!post.authorId" @click="contact"><MeshIcon name="chat"/>{{listing?'私聊房东':'私聊'}}</button>
-                <div v-if="post.own" class="rental-owner"><label>信息状态 <select :value="post.listingStatus" :disabled="busy" @change="status(($event.target as HTMLSelectElement).value)"><option value="active">进行中</option><option value="closed">已结束</option></select></label><ContentManagement :id="post.id" :status="post.status" @changed="router.push('/rental')"/></div>
+    <section class="housing" data-line="rental">
+        <RouterLink to="/rental" class="back">← 返回租房列表</RouterLink>
+        <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="load" />
+        <HlSkeleton v-else-if="!post" height="12rem" />
+        <div v-else class="canvas">
+            <div class="story">
+                <HlCard line="rental" variant="tile" :filled="!listing" class="summary">
+                    <ImageViewer v-if="listing && post.images?.length" v-model:open="zoom" gallery :images="post.images" :title="post.title" />
+                    <header><HlChip line="rental" variant="minibus">{{ rentalLabel(post.rentalType) }}</HlChip>
+                        <span v-if="post.listingStatus === 'closed'"><HlChip variant="sun">已结束</HlChip></span></header>
+                    <h1 class="hl-display">{{ post.title }}</h1>
+                    <strong class="amount hl-mono">{{ rentalPrice(post) }}</strong>
+                    <div class="row">
+                        <HlChip v-for="(label, i) in [post.region, ...(post.roomTypes || []), post.leaseTerm, post.moveIn && '入住 ' + post.moveIn,
+                            post.gender === 'female' ? '女生' : post.gender === 'male' ? '男生' : post.gender].filter(Boolean)" :key="i">{{ label }}</HlChip>
+                    </div>
+                </HlCard>
+                <HlCard class="description">
+                    <h2>{{ listing ? '详细介绍' : post.rentalType === 'wanted' ? '需求描述' : '个人简介' }}</h2>
+                    <p class="copy">{{ plainText(post.content) }}</p>
+                    <div class="row"><HlChip v-for="habit in post.habits" :key="habit" line="rental" variant="soft">{{ habit }}</HlChip></div>
+                    <small>{{ dateText(post.createdAt) }} · {{ post.viewCount || 0 }} 次浏览<span v-if="listing"> · {{ post.likeCount || 0 }} 喜欢</span></small>
+                </HlCard>
             </div>
-            <aside class="rental-safety"><span>{{listing?'🛡️':'🤝'}}</span><div><strong>{{listing?'租房安全提示':'找室友提示'}}</strong><p>{{listing?'社区仅提供信息展示，请通过站内私聊沟通，实地看房后签约，谨防诈骗。':'先在站内沟通了解对方生活习惯，确定合适后再交换联系方式线下见面。注意保护个人隐私。'}}</p></div></aside>
-            <section class="rental-recommendations"><h2><MeshIcon :name="listing?'users':'home'"/>{{listing?'匹配的室友':'匹配的房源'}}</h2><p v-if="matchError" class="error" role="alert">{{matchError}} <button @click="loadMatches">重试</button></p><div v-else-if="!matches.length" class="empty"><MeshIcon :name="listing?'users':'home'"/><p>暂无匹配的{{listing?'室友':'房源'}}</p></div><RouterLink v-for="item in matches" :key="item.id" :to="rentalLink(item)" class="rental-match-card"><div class="row-between"><h3>{{item.title}}</h3><small v-if="item.matchScore!=null">匹配 {{item.matchScore}}%</small></div><p v-if="item.region">{{item.region}}</p><p>{{plainText(item.content).slice(0,120)}}</p></RouterLink></section>
-        </template>
-    </article>
+            <aside>
+                <HlCard v-if="post.matchScore != null" line="rental" variant="keycard"><h2>匹配度</h2><MatchMeter :score="post.matchScore" :reasons="post.matchReasons" /></HlCard>
+                <HlCard line="rental" variant="tile" class="publisher">
+                    <div class="row"><HlAvatar :src="post.authorAvatar" :name="post.authorName" :size="40" />
+                        <RouterLink v-if="post.authorId" :to="'/u/' + post.authorId"><strong>{{ post.authorName }}</strong></RouterLink><strong v-else>{{ post.authorName }}</strong></div>
+                    <HlButton v-if="!post.own" variant="line" :disabled="busy || !post.authorId" @click="contact"><HlIcon name="chat" />{{ listing ? '私聊房东' : '私聊' }}</HlButton>
+                    <HlField v-else label="信息状态" for-id="listing-status"><HlSelect id="listing-status" :model-value="post.listingStatus || 'active'" :options="statuses" :disabled="busy" @update:model-value="status" /></HlField>
+                    <HlButton :variant="post.favorited ? 'sun' : 'secondary'" :aria-pressed="!!post.favorited" :disabled="busy"
+                        :class="{ 'hl-anim-ding': ding }" @animationend="ding = false" @click="favorite"><HlIcon name="bookmark" />{{ post.favorited ? '取消收藏' : '收藏' }} {{ post.favoriteCount || 0 }}</HlButton>
+                    <ContentManagement v-if="post.own" :id="post.id" :status="post.status" @changed="router.push('/rental')" />
+                </HlCard>
+                <HlCard class="safety"><strong><HlIcon name="shield" /> {{ listing ? '租房安全提示' : '找室友提示' }}</strong>
+                    <p>{{ listing ? '社区仅提供信息展示，请通过站内私聊沟通，实地看房后签约，谨防诈骗。' : '先在站内沟通了解对方生活习惯，确定合适后再交换联系方式线下见面。注意保护个人隐私。' }}</p></HlCard>
+            </aside>
+            <section class="matches">
+                <h2>{{ listing ? '匹配的室友' : '匹配的房源' }}</h2>
+                <HlState v-if="matchError" kind="error" :description="matchError" action-label="重试" @action="loadMatches" />
+                <HlSkeleton v-else-if="matching" height="5rem" />
+                <p v-else-if="!matches.length">暂无匹配的{{ listing ? '室友' : '房源' }}</p>
+                <RouterLink v-for="item in matches" :key="item.id" :to="rentalLink(item)">
+                    <HlCard line="rental" variant="keycard" interactive>
+                        <HlChip line="rental" variant="minibus">{{ rentalLabel(item.rentalType) }}</HlChip>
+                        <h3>{{ item.title }}</h3><small>{{ [item.region, rentalPrice(item)].filter(Boolean).join(' · ') }}</small>
+                        <p>{{ plainText(item.content).slice(0, 120) }}</p><MatchMeter :score="item.matchScore" :reasons="item.matchReasons" />
+                    </HlCard>
+                </RouterLink>
+            </section>
+        </div>
+    </section>
 </template>
+<style scoped>
+.housing, .canvas, .story, aside, .publisher, .summary, .description, .matches { display: grid; min-width: 0; align-content: start; gap: var(--hl-space-4); }
+.housing { overflow-wrap: anywhere; }
+.back, .publisher a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; font-weight: 700; }
+.summary header, .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hl-space-2); }
+.row:empty { display: none; }
+.row .hl-chip { white-space: normal; }
+.housing h1, .housing h2, .copy { margin: 0; }
+.housing h1 { font-size: var(--hl-text-3xl); }
+.housing h2 { font-size: var(--hl-text-xl); }
+.housing h3 { margin: var(--hl-space-2) 0; font-size: var(--hl-text-lg); }
+.amount { width: fit-content; padding: 0 var(--hl-space-2); border-radius: var(--hl-radius-sm); background: var(--hl-surface); color: var(--hl-rental-text); font-size: var(--hl-text-xl); }
+.copy { white-space: pre-wrap; }
+.housing small, .safety p { color: var(--hl-ink-2); font-size: var(--hl-text-sm); }
+.safety { background: var(--hl-rental-soft); }
+.safety p { margin: var(--hl-space-2) 0 0; }
+@media (min-width: 1024px) {
+    .canvas { grid-template-columns: minmax(0, 1fr) 360px; }
+    aside { grid-row: 1 / span 2; grid-column: 2; align-self: start; position: sticky; top: calc(var(--hl-dock-height) + var(--hl-space-4)); }
+    .matches { grid-column: 1; }
+}
+</style>

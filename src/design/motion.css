@@ -1,0 +1,95 @@
+/* DingDing Pop motion primitives, Ding! feedback, and View Transitions rules. */
+@keyframes hl-ding-bounce {
+    0% { transform: scale(1); }
+    35% { transform: scale(0.88); }
+    72% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+}
+
+@keyframes hl-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes hl-skeleton-pulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+}
+
+@keyframes hl-marquee-scroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+
+@keyframes hl-hologram-shimmer {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+@keyframes hl-stamp-pop {
+    0% {
+        opacity: 0;
+        transform: scale(1.6) rotate(-14deg);
+    }
+    65% {
+        opacity: 1;
+        transform: scale(0.94) rotate(-6deg);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) rotate(-6deg);
+    }
+}
+
+.hl-anim-ding {
+    animation: hl-ding-bounce var(--hl-dur-celebrate) var(--hl-ease-spring);
+}
+
+.hl-anim-fade-up {
+    animation: hl-fade-up var(--hl-dur-space) var(--hl-ease-out) both;
+}
+
+.hl-anim-stamp {
+    animation: hl-stamp-pop var(--hl-dur-space) var(--hl-ease-spring) both;
+}
+
+/* View Transitions gentle spatial cross-fade */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --hl-dur-press: 0.01ms;
+        --hl-dur-state: 0.01ms;
+        --hl-dur-space: 0.01ms;
+        --hl-dur-celebrate: 0.01ms;
+    }
+
+    .hl-anim-ding,
+    .hl-anim-fade-up,
+    .hl-anim-stamp {
+        animation: none !important;
+    }
+
+    .hl-tactile,
+    .hl-tactile:hover,
+    .hl-tactile:active {
+        transform: none !important;
+        transition: none !important;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation: none !important;
+    }
+}

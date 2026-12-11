@@ -79,6 +79,9 @@ export const meshRoutes: RouteRecordRaw = {
         { path: 'announcements/:id', component: () => import('@/mesh/pages/InfoPage.vue'), meta: publicMeta },
         { path: 'announcements', component: () => import('@/mesh/pages/InfoPage.vue'), meta: publicMeta },
         { path: 'about', component: () => import('@/mesh/pages/InfoPage.vue'), meta: publicMeta },
-        { path: 'app-guide', component: () => import('@/mesh/pages/InfoPage.vue'), meta: publicMeta }
+        { path: 'app-guide', component: () => import('@/mesh/pages/InfoPage.vue'), meta: publicMeta },
+        ...(import.meta.env.DEV
+            ? [{ path: '__hl', component: () => import('@/design/dev/DesignGallery.vue'), meta: publicMeta }]
+            : [])
     ]
 }

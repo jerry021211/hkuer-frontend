@@ -3,26 +3,6 @@ const userHomeRoutes = {
     component: () => import("@/views/user/index.vue"),
     children: [
         {
-            path: "home",
-            component: () => import("@/views/user/components/Home.vue"),
-        },
-        {
-            path: "schoollife/:page?",
-            component: () => import("@/views/user/components/schoolLife.vue"),
-        },
-        {
-            path: "learningexchange/:page?",
-            component: () => import("@/views/user/components/learningExchange.vue"),
-        },
-        {
-            path: "employment/:page?",
-            component: () => import("@/views/user/components/Employment.vue"),
-        },
-        {
-            path: "intership/:page?",
-            component: () => import("@/views/user/components/Intership.vue"),
-        },
-        {
             path: "treehole/:page?",
             component: () => import("@/views/user/components/treeHole.vue"),
         },
@@ -57,10 +37,6 @@ const userHomeRoutes = {
         {
             path: "history/:page?",
             component: () => import("@/views/user/components/History.vue"),
-        },
-        {
-            path: "pay-success",
-            component: () => import("@/views/user/components/PaySuccess.vue"),
         },
     ]
 }

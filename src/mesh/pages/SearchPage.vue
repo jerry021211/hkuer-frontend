@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { contentApi, plainText, type MeshPost } from '../api'
 import { courses, type Course } from '../course-api'
-import MeshIcon from '../components/MeshIcon.vue'
+import { HlButton, HlCard, HlChip, HlIcon, HlInput, HlSegmented, HlSkeleton, HlState, LINE_MAP, type LineKey } from '@/design'
 const route = useRoute(),
     router = useRouter(),
     query = ref(String(route.query.q || '')),
@@ -12,15 +12,10 @@ const route = useRoute(),
     error = ref(''),
     elapsed = ref(0),
     page = ref(1)
-type Hit = { id: string; kind: string; title: string; description: string; path: string }
+type Hit = { id: string; kind: LineKey; title: string; description: string; path: string }
 const groups = ref<Record<string, { total: number; records: Hit[] }>>({})
-const tabs = [
-    ['all', '全部'],
-    ['qa', '问答'],
-    ['course', '课程'],
-    ['job', '求职'],
-    ['life', '生活']
-]
+const tabs = [{ value: 'all', label: '全部' }, ...(['qa', 'course', 'job', 'life'] as const)
+    .map(line => ({ value: line, label: LINE_MAP[line].label, line }))]
 const total = computed(() =>
     tab.value === 'all'
         ? Object.values(groups.value).reduce((sum, g) => sum + g.total, 0)
@@ -30,8 +25,11 @@ const records = computed(() =>
     tab.value === 'all' ? Object.values(groups.value).flatMap((g) => g.records) : groups.value[tab.value]?.records || []
 )
 let sequence = 0
+const pages = computed(() => Math.max(1, Math.ceil((tab.value === 'all'
+    ? Math.max(0, ...Object.values(groups.value).map(g => g.total)) : total.value) / 10)))
+const keyword = computed(() => String(route.query.q || ''))
 function parts(text: string) {
-    const q = query.value.trim()
+    const q = keyword.value.trim()
     if (!q) return [{ text, hit: false }]
     const result: { text: string; hit: boolean }[] = []
     let start = 0,
@@ -49,7 +47,7 @@ function parts(text: string) {
 function postHit(p: MeshPost): Hit {
     return {
         id: p.id,
-        kind: p.kind,
+        kind: p.kind as LineKey,
         title: p.title,
         description: plainText(p.content).slice(0, 180),
         path: (p.kind==='job'?'/jobs/':p.kind==='life'?'/life/':'/question/') + p.id
@@ -74,10 +72,10 @@ async function load() {
         const results = await Promise.all(
             kinds.map(async (kind) => {
                 if (kind === 'course') {
-                    const r = await courses.list({ keyword: query.value, current: page.value, size: 10 })
+                    const r = await courses.list({ keyword: keyword.value, current: page.value, size: 10 })
                     return [kind, { total: r.total, records: r.records.map(courseHit) }] as const
                 }
-                const r = await contentApi.list({ kind, keyword: query.value, current: page.value, size: 10 })
+                const r = await contentApi.list({ kind, keyword: keyword.value, current: page.value, size: 10 })
                 return [kind, { total: r.total, records: r.records.map(postHit) }] as const
             })
         )
@@ -96,63 +94,61 @@ watch(
     () => {
         query.value = String(route.query.q || '')
         page.value = 1
-        load()
     },
     { immediate: true }
 )
 watch(tab, () => {
     page.value = 1
-    load()
 })
-watch(page, load)
+watch([keyword, tab, page], load, { immediate: true })
 function search() {
     router.replace({ path: '/search', query: { q: query.value } })
     if (query.value === String(route.query.q || '')) load()
 }
 </script>
 <template>
-    <section class="search-page">
-        <form class="search-box" @submit.prevent="search">
-            <MeshIcon name="search" /><input
-                v-model="query"
-                aria-label="搜索关键词"
-                placeholder="搜索问题、课程、求职、生活…"
-            /><button class="text-button">搜索</button>
+    <section class="results">
+        <form class="query" @submit.prevent="search">
+            <HlInput v-model="query" type="search" placeholder="搜索问题、课程、求职、生活…" id="mesh-search-query">
+                <template #prefix><label for="mesh-search-query"><HlIcon name="search" /><span class="hl-sr-only">搜索关键词</span></label></template>
+            </HlInput>
+            <HlButton type="submit" variant="primary">搜索</HlButton>
         </form>
-        <h1>“{{ route.query.q || '' }}” 的搜索结果</h1>
-        <p class="muted">找到 {{ total }} 条结果 · 用时 {{ elapsed.toFixed(2) }} 秒</p>
-        <div class="search-tabs">
-            <button v-for="t in tabs" :key="t[0]" :class="{ selected: tab === t[0] }" @click="tab = t[0]!">
-                {{ t[1] }}
-            </button>
-        </div>
-        <p v-if="error" class="error">{{ error }} <button @click="load">重试</button></p>
-        <a-skeleton v-else-if="loading" active class="panel" />
-        <div v-else class="panel">
-            <RouterLink v-for="r in records" :key="r.kind + r.id" :to="r.path" class="search-result"
-                ><span class="tag">{{ tabs.find((t) => t[0] === r.kind)?.[1] }}</span>
-                <h3>
-                    <template v-for="(p, i) in parts(r.title)" :key="i"
-                        ><mark v-if="p.hit">{{ p.text }}</mark
-                        ><template v-else>{{ p.text }}</template></template
-                    >
-                </h3>
-                <p class="muted">
-                    <template v-for="(p, i) in parts(r.description)" :key="i"
-                        ><mark v-if="p.hit">{{ p.text }}</mark
-                        ><template v-else>{{ p.text }}</template></template
-                    >
-                </p></RouterLink
-            >
-            <div v-if="!records.length" class="empty">没有找到相关内容，试试其他关键词</div>
-        </div>
-        <a-pagination
-            v-if="total > 10"
-            v-model:current="page"
-            :total="tab === 'all' ? Math.max(0, ...Object.values(groups).map((g) => g.total)) : total"
-            :page-size="10"
-            :show-size-changer="false"
-            class="pagination"
-        />
+        <header>
+            <h1 class="hl-display">“{{ keyword }}” 的搜索结果</h1>
+            <p>找到 {{ total }} 条结果 · 用时 <span class="hl-mono">{{ elapsed.toFixed(2) }}</span> 秒</p>
+        </header>
+        <HlSegmented v-model="tab" :options="tabs" aria-label="搜索范围" />
+        <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="load" />
+        <HlSkeleton v-else-if="loading" height="7rem" />
+        <HlState v-else-if="!records.length" title="没有找到相关内容" description="试试其他关键词" />
+        <template v-else>
+            <RouterLink v-for="r in records" :key="r.kind + r.id" :to="r.path">
+                <HlCard :line="r.kind" interactive>
+                    <HlChip :line="r.kind" variant="minibus">{{ LINE_MAP[r.kind].label }}</HlChip>
+                    <h2><template v-for="(p, i) in parts(r.title)" :key="i"><mark v-if="p.hit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></h2>
+                    <p><template v-for="(p, i) in parts(r.description)" :key="i"><mark v-if="p.hit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></p>
+                </HlCard>
+            </RouterLink>
+        </template>
+        <nav v-if="pages > 1" aria-label="结果分页">
+            <HlButton size="sm" :disabled="loading || page <= 1" @click="page--">上一页</HlButton>
+            <span class="hl-mono">{{ page }} / {{ pages }}</span>
+            <HlButton size="sm" :disabled="loading || page >= pages" @click="page++">下一页</HlButton>
+        </nav>
     </section>
 </template>
+<style scoped>
+.results { display: grid; gap: var(--hl-space-4); min-width: 0; overflow-wrap: anywhere; }
+.query { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hl-space-2); }
+.results h1, .results h2, .results p { margin: 0; }
+.results h1 { font-size: var(--hl-text-2xl); }
+.results h2 { font-size: var(--hl-text-lg); margin-block: var(--hl-space-2); }
+.results p { color: var(--hl-ink-2); }
+.results mark { background: var(--hl-sun-soft); color: var(--hl-ink); }
+.results .hl-segmented { justify-self: start; min-width: 0; }
+.results nav { display: flex; align-items: center; justify-content: center; gap: var(--hl-space-3); }
+@media (max-width: 1023.98px) {
+    .results :deep(.hl-segmented__item) { min-height: 44px; }
+}
+</style>

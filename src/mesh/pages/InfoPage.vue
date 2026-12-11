@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { contentApi, plainText, type HomeInfo } from '../api'
 import { api } from '@/utils/request'
 import { requireSession } from '../session'
-import MeshIcon from '../components/MeshIcon.vue'
+import { HlBadge, HlButton, HlCard, HlChip, HlIcon, HlSkeleton, HlState } from '@/design'
 const route=useRoute(),router=useRouter(),info=ref<HomeInfo>(),error=ref(''),loading=ref(true),busy=ref(false)
 const feedback=ref({count:0,helpful:false}),guide= computed(()=>route.path==='/app-guide')
 const announcement=computed(()=>info.value?.announcements.find(a=>a.id===String(route.params.id)))
@@ -22,16 +22,70 @@ async function helpful(){if(!requireSession()||busy.value)return;busy.value=true
 function back(){if(route.params.id)router.push('/announcements');else router.push('/home')}
 onMounted(load)
 </script>
+
 <template>
-    <section class="info-page" :class="{'guide-page':guide,'about-page':route.path==='/about','announcement-page':route.path.startsWith('/announcements')}">
-        <button class="back-link" @click="back"><MeshIcon name="arrow"/>返回</button>
-        <p v-if="error" role="alert" class="error">{{error}} <button @click="load">重试</button></p>
+    <section class="info">
+        <HlButton class="back" variant="ghost" @click="back"><HlIcon name="arrow" />返回{{ route.params.id?'公告栏':'首页' }}</HlButton>
+        <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="load" />
         <template v-if="route.path.startsWith('/announcements')">
-            <h1 v-if="!route.params.id">公告栏</h1><p v-if="loading" class="empty">加载中…</p>
-            <template v-else-if="route.params.id"><article v-if="announcement" class="announcement-detail"><span class="announcement-category">{{announcement.category || '社区公告'}}</span><h1>{{announcement.title}}</h1><time>{{announcement.createdAt.slice(0,10)}}</time><div class="announcement-body">{{plainText(announcement.content)}}</div><RouterLink to="/about" class="text-button">了解更多 →</RouterLink></article><p v-else class="empty">公告不存在或已下线</p><RouterLink to="/announcements" class="back-link">← 返回公告列表</RouterLink></template>
-            <template v-else><RouterLink v-for="a in info?.announcements" :key="a.id" :to="'/announcements/'+a.id" class="announcement-card"><div class="row-between"><h2><span v-if="a.pinned" class="pinned-label">置顶</span>{{a.title}}</h2><MeshIcon name="arrow"/></div><p>{{plainText(a.content)}}</p><time>{{a.createdAt.slice(0,10)}}</time></RouterLink><p v-if="!info?.announcements.length && !error" class="empty">暂无公告</p></template>
+            <h1 v-if="!route.params.id" class="hl-display">公告栏</h1>
+            <HlSkeleton v-if="loading" />
+            <template v-else-if="route.params.id">
+                <HlCard v-if="announcement" variant="tile" class="panel">
+                    <HlChip line="qa" variant="minibus">{{ announcement.category || '社区公告' }}</HlChip>
+                    <h1 class="hl-display">{{ announcement.title }}</h1>
+                    <time class="hl-mono">{{ announcement.createdAt.slice(0,10) }}</time>
+                    <p class="article-body">{{ plainText(announcement.content) }}</p>
+                    <RouterLink to="/about">了解更多 →</RouterLink>
+                </HlCard>
+                <HlState v-else-if="!error" title="公告不存在或已下线" />
+            </template>
+            <template v-else>
+                <RouterLink v-for="a in info?.announcements" :key="a.id" :to="'/announcements/'+a.id">
+                    <HlCard interactive class="panel"><HlChip v-if="a.pinned" variant="sun"><HlIcon name="pin" />置顶</HlChip>
+                        <h2>{{ a.title }}</h2><p class="excerpt">{{ plainText(a.content) }}</p><time class="hl-mono">{{ a.createdAt.slice(0,10) }}</time>
+                    </HlCard>
+                </RouterLink>
+                <HlState v-if="!info?.announcements.length && !error" title="暂无公告" />
+            </template>
         </template>
-        <div v-else-if="guide" class="guide-inner"><h1>📱 移动版体验升级指南</h1><p class="muted">跟着黄色箭头操作，30 秒完成</p><article v-for="(step,i) in steps" :key="i" class="guide-step"><h2><span>{{i+1}}</span>{{step[0]}}</h2><p>{{step[1]}}</p><img :src="'/guide/step'+(i+1)+'.png'" :alt="step[0]" loading="lazy"/></article><p class="guide-success">✅ 设置完成！从桌面点击网站图标即可打开</p><section class="guide-faq"><h3>遇到问题？</h3><details open><summary>主屏幕打开后无法输入？</summary><p>先关闭页面并重新打开。如系统键盘仍未响应，可以尝试重新启动手机。</p></details><details open><summary>想回到普通浏览器模式？</summary><p>直接在 Safari 打开本站即可，使用同一个账号登录。</p></details></section><div class="row-between guide-actions"><RouterLink to="/home">返回首页</RouterLink><button :class="{active:feedback.helpful}" :disabled="busy" @click="helpful"><MeshIcon name="heart"/>{{feedback.helpful?'已标记有用':'有用'}} {{feedback.count}}</button></div></div>
-        <template v-else><header class="about-hero"><h1>HKUmesh 正式上线 🎓</h1><p>连接港大同学的校园社区，浏览器打开即用。</p><i/></header><div class="about-intro"><p>选课、学习、求职与生活，校园里每天都有值得交流的问题。</p><p>课程评价不易查找，实习经验分散在群聊，想组队或寻找生活建议时也常常无从下手。我们希望把同学们分享的知识和经验集中起来，让有用的信息被更多人找到。</p><strong>让每一次分享，都能帮助到需要它的人。</strong></div><section v-for="feature in features" :key="feature[1]" class="about-feature"><h2><span>{{feature[0]}}</span>{{feature[1]}}</h2><p>{{feature[2]}}</p></section><section class="about-feature"><h2>为什么不用微信群？</h2><p>群聊适合即时交流，社区则让内容长期保留。通过搜索、标签和收藏，过去的回答与经验也能持续帮助后来的人。</p></section><section class="about-team"><h2>HKUer 社区</h2><p class="muted">港大学习、求职与生活交流平台</p><p>欢迎提出建议，也欢迎用你的经验帮助其他同学。</p></section><RouterLink to="/home" class="primary about-start">开始使用 HKUmesh →</RouterLink></template>
+        <template v-else-if="guide">
+            <HlCard variant="tile" class="panel guide-header"><h1 class="hl-display">移动版体验升级指南</h1><p>跟着黄色箭头，将 HKUmesh 添加到主屏幕。</p></HlCard>
+            <div class="grid"><HlCard v-for="(step,i) in steps" :key="step[0]" class="panel">
+                <h2><HlBadge :count="i+1" /> {{ step[0] }}</h2><p>{{ step[1] }}</p>
+                <img :src="'/guide/step'+(i+1)+'.png'" :alt="step[0]" loading="lazy" />
+            </HlCard></div>
+            <HlCard class="panel"><h2>遇到问题？</h2>
+                <details open><summary>主屏幕打开后无法输入？</summary><p>先关闭页面并重新打开。如系统键盘仍未响应，可以尝试重新启动手机。</p></details>
+                <details open><summary>想回到普通浏览器模式？</summary><p>直接在 Safari 打开本站即可，使用同一个账号登录。</p></details>
+            </HlCard>
+            <div class="actions"><HlButton @click="router.push('/home')">返回首页</HlButton><HlButton :variant="feedback.helpful?'sun':'secondary'" :aria-pressed="feedback.helpful" :loading="busy" @click="helpful"><HlIcon name="heart" />{{ feedback.helpful?'已标记有用':'有用' }} {{ feedback.count }}</HlButton></div>
+        </template>
+        <template v-else>
+            <HlCard variant="tile" line="qa" filled class="panel"><h1 class="hl-display">HKUmesh 正式上线</h1><p>连接港大同学的校园社区，浏览器打开即用。</p></HlCard>
+            <HlCard class="panel"><p>选课、学习、求职与生活，校园里每天都有值得交流的问题。</p><p>课程评价不易查找，实习经验分散在群聊，想组队或寻找生活建议时也常常无从下手。我们希望把同学们分享的知识和经验集中起来，让有用的信息被更多人找到。</p><strong>让每一次分享，都能帮助到需要它的人。</strong></HlCard>
+            <div class="grid"><HlCard v-for="feature in features" :key="feature[1]" class="panel"><h2>{{ feature[0] }} {{ feature[1] }}</h2><p>{{ feature[2] }}</p></HlCard></div>
+            <HlCard class="panel"><h2>为什么不用微信群？</h2><p>群聊适合即时交流，社区则让内容长期保留。通过搜索、标签和收藏，过去的回答与经验也能持续帮助后来的人。</p></HlCard>
+            <HlCard class="panel"><h2>HKUer 社区</h2><p>港大学习、求职与生活交流平台。欢迎提出建议，也欢迎用你的经验帮助其他同学。</p><HlButton variant="primary" @click="router.push('/home')">开始使用 HKUmesh →</HlButton></HlCard>
+        </template>
     </section>
 </template>
+<style scoped>
+.info,.grid { display:grid; min-width:0; gap:var(--hl-space-4); }
+.info { max-width:900px; margin:auto; overflow-wrap:anywhere; }
+.grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.panel { min-width:0; padding:var(--hl-space-5); }
+.panel img { width:auto; max-width:100%; max-height:420px; display:block; margin:auto; border-radius:var(--hl-radius-md); }
+h1,h2 { margin:var(--hl-space-1) 0; }
+h2 { font-size:var(--hl-text-xl); }
+p { margin:var(--hl-space-2) 0; }
+.back { justify-self:start; }
+.guide-header { background:var(--hl-sun); color:var(--hl-on-sun); }
+time { color:var(--hl-ink-3); font-size:var(--hl-text-xs); }
+.excerpt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.article-body { white-space:pre-wrap; margin:var(--hl-space-5) 0; }
+details { padding:var(--hl-space-3) 0; border-bottom:var(--hl-card-border); }
+summary { cursor:pointer; font-weight:700; }
+.actions { display:flex; gap:var(--hl-space-2); justify-content:space-between; }
+@media(max-width:680px) { .grid { grid-template-columns:minmax(0,1fr); } }
+</style>

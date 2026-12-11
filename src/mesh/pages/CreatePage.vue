@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
+import { HlButton, HlCard, HlCheckbox, HlChip, HlField, HlIcon, HlImage, HlInput, HlStars, HlTextarea, toast } from '@/design'
+import { vInputRules } from '../components/AuthDialog.vue'
 import { contentApi, type MeshPost } from '../api'
 import { requireSession } from '../session'
 import Payment from '@/components/Payment/index.vue'
@@ -33,8 +34,12 @@ if (props.initial) {
     anonymous.value=!!p.anonymous; category.value=p.category || ''; company.value=p.company || ''
     role.value=p.role || ''; region.value=p.region || ''; rating.value=p.rating || 0
 }
-const maxImages = computed(() => (kind.value === 'qa' ? 2 : 9)),
-    names: Record<string, string> = { qa: '发布提问', job: '发布求职内容', life: '分享生活' }
+const maxImages = computed(() => kind.value === 'qa' ? 2 : 9)
+const maxTags = computed(() => kind.value === 'life' ? 10 : 5)
+const maxTitle = computed(() => kind.value === 'qa' ? 200 : 100)
+const line = computed(() => kind.value === 'job' ? 'job' : kind.value === 'life' ? 'life' : 'qa')
+const customTag = ref('')
+const jobTypes = [['求职经验', '求职经验'], ['内推', '内推机会'], ['招聘', '岗位信息'], ['简历', '简历互评'], ['行业资讯', '行业洞察']] as const
 const presets = [
     '内推',
     'CDS',
@@ -51,25 +56,49 @@ const presets = [
     '实习毕业',
     '港大'
 ]
+const suggestions = computed(() => kind.value === 'qa'
+    ? ['选课', '实习', '课程', '考试', 'GPA', '编程', '毕业', '奖学金', '宿舍', '社团', '交换生']
+    : kind.value === 'life' ? ['美食', '攻略', '打卡', '租房', '银行卡', '拍照', 'hiking', '新生', '健身', '校园', '周末', '探店'] : presets)
+const tagChoices = computed(() => [...new Set([...suggestions.value, ...tags.value])])
+const canSubmit = computed(() => !busy.value && !uploading.value && !pendingId.value && !!title.value.trim()
+    && (kind.value === 'qa' ? tags.value.length > 0 : content.value.length > 0)
+    && (kind.value !== 'life' || images.value.length > 0))
+function toggleTag(tag: string) {
+    if (tags.value.includes(tag)) tags.value = tags.value.filter(value => value !== tag)
+    else if (tags.value.length < maxTags.value) tags.value.push(tag)
+}
+function addTag() {
+    const value = customTag.value.trim()
+    if (!value) return
+    if (!tags.value.includes(value)) {
+        if (tags.value.length >= maxTags.value) { toast.error('标签已达上限'); return }
+        tags.value.push(value)
+    }
+    customTag.value = ''
+}
+function tagKey(event: KeyboardEvent) {
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); addTag() }
+}
 async function upload(e: Event) {
     const input = e.target as HTMLInputElement
     const files = Array.from(input.files || [])
     if (images.value.length + files.length > maxImages.value) {
-        message.error(`最多上传 ${maxImages.value} 张图片`)
+        input.value = ''
+        toast.error(`最多上传 ${maxImages.value} 张图片`)
         return
     }
     uploading.value = true
     try {
         for (const file of files) images.value.push(await contentApi.upload(file))
     } catch (e) {
-        message.error((e as Error).message)
+        toast.error((e as Error).message)
     } finally {
         uploading.value = false
         input.value = ''
     }
 }
 async function submit() {
-    if (!requireSession() || busy.value || pendingId.value) return
+    if (!requireSession() || !canSubmit.value) return
     busy.value = true
     error.value = ''
     try {
@@ -90,7 +119,7 @@ async function submit() {
         }
         const payload = { ...data, requestKey: requestKey(data) }
         const id = props.initial ? await contentApi.update(props.initial.id, payload) : await contentApi.create(payload)
-        if (props.initial) message.success('修改已保存')
+        if (props.initial) toast.success('修改已保存')
         await router.push((kind.value==='job'?'/jobs/':kind.value==='life'?'/life/':'/question/') + id)
     } catch (e) {
         const failure = e as Error & { code?: string; data?: string }
@@ -109,23 +138,102 @@ async function submitAppeal() {
     const { api } = await import('@/utils/request')
     try {
         await api.post('/java/post/appeal/submit', { postId: pendingId.value, reason: appeal.value })
-        message.success('申诉已提交')
+        toast.success('申诉已提交')
     } catch (e) {
-        message.error((e as Error).message)
+        toast.error((e as Error).message)
     }
 }
 </script>
-<template><section class="create-flow" :class="kind+'-create'"><CreateTabs v-if="!initial" :kind="kind"/><div class="create-page"><header class="create-heading"><button @click="router.back()">← <span v-if="kind!=='job'">返回</span></button><div><h1>{{initial?'编辑内容':kind==='qa'?'发起提问':kind==='job'?'发布求职帖':'发布生活帖'}}</h1><p v-if="kind==='qa'" class="muted">好问题能帮助更多人，写得越清楚，回答越快</p></div></header>
-<form class="create-form" @submit.prevent="submit">
-<p v-if="initial" class="muted">保存修改后，内容会暂时停止公开，审核通过后重新展示。已有互动会保留。</p>
-<div v-if="kind==='job'" class="create-category"><label>帖子类型</label><div class="job-types"><button v-for="c in [['求职经验','★ 求职经验'],['内推','➤ 内推机会'],['招聘','▣ 岗位信息'],['简历','▤ 简历互评'],['行业资讯','◈ 行业洞察']]" :key="c[0]" type="button" :class="{selected:category===c[0]}" @click="category=c[0]!">{{c[1]}}</button></div></div>
-<label class="field create-title"><strong><span v-if="kind==='qa'" class="field-icon question-mark">?</span>{{kind==='qa'?'问题标题':'标题'}} <span class="required">*</span></strong><input v-model="title" required :maxlength="kind==='qa'?200:100" :placeholder="kind==='qa'?'用一句话描述你的问题（建议以问号结尾）':'一句话概括这篇帖子…'"/><small class="count">{{title.length}} / {{kind==='qa'?200:100}}</small></label>
-<div v-if="kind==='job'" class="two-columns create-company"><label>公司名称<input v-model="company" maxlength="100" placeholder="如：Goldman Sachs"/></label><label>职位<input v-model="role" maxlength="100" placeholder="如：暑期实习生"/></label></div>
-<label class="field create-content"><strong><span v-if="kind==='qa'" class="field-icon">☷</span>{{kind==='qa'?'补充说明':'内容'}} <span v-if="kind!=='qa'" class="required">*</span><small v-else class="muted">（可选）</small></strong><textarea v-model="content" :required="kind!=='qa'" rows="7" maxlength="5000" :placeholder="kind==='qa'?'可以补充问题的背景、已尝试过的方案、期望得到什么样的回答…':'分享你的经历、心得或信息…'"/><small v-if="kind!=='qa'" class="count">{{content.length}} / 5000</small></label>
-<div class="field create-images"><strong><span class="field-icon">▧</span>{{kind==='qa'?'附图':kind==='life'?'图片':'图片'}} <small class="muted">{{kind==='qa'?'（可选，最多 2 张）':kind==='life'?'（至少1张，最多9张）':'（最多9张）'}}</small><span v-if="kind==='life'" class="required"> *</span></strong><p v-if="kind==='life'&&!images.length" class="image-tip">📷 生活帖至少要发一张图片哦，或者去发布问答帖～</p><div class="image-upload"><div v-for="(url,index) in images" :key="url"><img :src="url" alt="待发布图片"/><button type="button" aria-label="移除图片" @click="images.splice(index,1)">×</button></div><label v-if="images.length<maxImages" class="upload-button">＋<small>{{uploading?'上传中…':kind==='qa'?'选择图片':'添加图片'}}</small><input type="file" accept="image/jpeg,image/png,image/gif" multiple :disabled="uploading" @change="upload"/></label></div></div>
-<div class="field create-tags"><strong><span v-if="kind==='qa'" class="field-icon">◆</span>{{kind==='qa'?'添加标签':'标签'}} <span v-if="kind==='qa'" class="required">*</span><small v-else class="muted">（最多{{kind==='life'?10:5}}个）</small></strong><div class="pill-row tag-presets"><button v-for="tag in (kind==='qa'?['选课','实习','课程','考试','GPA','编程','毕业','奖学金','宿舍','社团','交换生']:kind==='life'?['美食','攻略','打卡','租房','银行卡','拍照','hiking','新生','健身','校园','周末','探店']:presets)" :key="tag" type="button" :class="{active:tags.includes(tag)}" :disabled="!tags.includes(tag)&&tags.length>=(kind==='life'?10:5)" @click="tags.includes(tag)?tags.splice(tags.indexOf(tag),1):tags.push(tag)">{{tag}}</button></div><a-select v-model:value="tags" mode="tags" :max-tag-count="kind==='life'?10:5" aria-label="标签" placeholder="选择或输入自定义标签"/></div>
-<div v-if="kind==='life'" class="two-columns create-extra"><label>地区<input v-model="region" maxlength="64" placeholder="例如：坚尼地城"/></label><label>评分（选填）<a-rate v-model:value="rating"/></label></div>
-<label class="check create-anonymous"><input v-model="anonymous" type="checkbox"/>匿名发布</label><p v-if="error" role="alert" class="error create-error">{{error}}</p>
-<div v-if="pendingId" class="pending-review"><p>内容已保存，正在等待审核，请勿重复发布。</p><textarea v-model="appeal" placeholder="说明申诉理由"/><button type="button" @click="submitAppeal">提交申诉</button><Payment pay-type="alipay" business-type="AD_POST_PUBLISH" :business-id="pendingId" button-text="支付发布费用" @success="router.push('/question/'+pendingId)"/><RouterLink to="/user/history">查看我的帖子</RouterLink></div>
-<button class="primary full-width create-submit" :disabled="busy||uploading||!!pendingId||!title.trim()||(kind==='qa'&&!tags.length)||(kind==='life'&&!images.length)">{{busy?(initial?'保存中…':'发布中…'):initial?'保存修改':kind==='qa'?'发布提问':'发布'}}</button>
-</form></div></section></template>
+<template>
+    <section class="composer" :data-line="line">
+        <CreateTabs v-if="!initial" :kind="kind" />
+        <HlCard :line="line" variant="tile" class="paper">
+            <header>
+                <HlButton size="sm" variant="ghost" @click="router.back()">← 返回</HlButton>
+                <HlChip :line="line" variant="minibus">{{ kind === 'qa' ? '问答' : kind === 'job' ? '求职' : '生活' }}</HlChip>
+                <h1 class="hl-display">{{ initial ? '编辑内容' : kind === 'qa' ? '发起提问' : kind === 'job' ? '发布求职帖' : '发布生活帖' }}</h1>
+                <p v-if="initial">保存修改后，内容会暂时停止公开，审核通过后重新展示。已有互动会保留。</p>
+                <p v-else-if="kind === 'qa'">好问题能帮助更多人，写得越清楚，回答越快</p>
+            </header>
+            <form class="fields" @submit.prevent="submit">
+                <HlField v-if="kind === 'job'" label="帖子类型">
+                    <div class="chips"><button v-for="[value, label] in jobTypes" :key="value" type="button"
+                        :aria-pressed="category === value" @click="category = value"><HlChip line="job" :active="category === value" interactive>{{ label }}</HlChip></button></div>
+                </HlField>
+                <HlField :label="kind === 'qa' ? '问题标题' : '标题'" for-id="composer-title" required :counter="title.length + ' / ' + maxTitle">
+                    <HlInput id="composer-title" v-model="title" v-input-rules="{ required: '' }" :maxlength="maxTitle"
+                        :placeholder="kind === 'qa' ? '用一句话描述你的问题（建议以问号结尾）' : '一句话概括这篇帖子…'" />
+                </HlField>
+                <div v-if="kind === 'job'" class="pair">
+                    <HlField label="公司名称" for-id="composer-company"><HlInput id="composer-company" v-model="company" :maxlength="100" placeholder="如：Goldman Sachs" /></HlField>
+                    <HlField label="职位" for-id="composer-role"><HlInput id="composer-role" v-model="role" :maxlength="100" placeholder="如：暑期实习生" /></HlField>
+                </div>
+                <HlField :label="kind === 'qa' ? '补充说明（可选）' : '内容'" for-id="composer-body" :required="kind !== 'qa'" :counter="content.length + ' / 5000'">
+                    <HlTextarea id="composer-body" v-model="content" :required="kind !== 'qa'" :rows="7" :maxlength="5000"
+                        :placeholder="kind === 'qa' ? '可以补充问题的背景、已尝试过的方案、期望得到什么样的回答…' : '分享你的经历、心得或信息…'" />
+                </HlField>
+                <HlField :label="kind === 'qa' ? '附图' : '图片'" :required="kind === 'life'" :counter="images.length + ' / ' + maxImages"
+                    :hint="kind === 'life' && !images.length ? '生活帖至少需要一张图片' : undefined">
+                    <div class="uploads">
+                        <div v-for="(url, index) in images" :key="url + index" class="preview">
+                            <HlImage :src="url" :alt="'待发布图片 ' + (index + 1)" ratio="1" />
+                            <HlButton size="sm" icon-only :aria-label="'移除图片 ' + (index + 1)" @click="images.splice(index, 1)"><HlIcon name="close" :size="16" /></HlButton>
+                        </div>
+                        <label v-if="images.length < maxImages" class="picker">
+                            <HlIcon name="image" />{{ uploading ? '上传中…' : '添加图片' }}
+                            <input type="file" class="hl-sr-only" accept="image/jpeg,image/png,image/gif" multiple :disabled="uploading" @change="upload" />
+                        </label>
+                    </div>
+                </HlField>
+                <HlField label="标签" :required="kind === 'qa'" :counter="tags.length + ' / ' + maxTags" for-id="composer-tag">
+                    <div class="chips">
+                        <button v-for="tag in tagChoices" :key="tag" type="button" :aria-pressed="tags.includes(tag)"
+                            :disabled="!tags.includes(tag) && tags.length >= maxTags" @click="toggleTag(tag)">
+                            <HlChip :line="line" :active="tags.includes(tag)" interactive>#{{ tag }}</HlChip>
+                        </button>
+                    </div>
+                    <div class="tag-input"><HlInput id="composer-tag" v-model="customTag" placeholder="输入自定义标签" @keydown="tagKey" />
+                        <HlButton :disabled="!customTag.trim()" @click="addTag">添加标签</HlButton></div>
+                </HlField>
+                <div v-if="kind === 'life'" class="pair">
+                    <HlField label="地区" for-id="composer-region"><HlInput id="composer-region" v-model="region" :maxlength="64" placeholder="例如：坚尼地城" /></HlField>
+                    <HlField label="评分（选填）"><HlStars :model-value="rating" interactive :size="22" @update:model-value="rating = $event === rating ? 0 : $event" /></HlField>
+                </div>
+                <HlCheckbox v-model="anonymous" label="匿名发布" />
+                <p v-if="error" role="alert">{{ error }}</p>
+                <HlButton type="submit" variant="primary" block :disabled="!canSubmit" :loading="busy">{{ initial ? '保存修改' : kind === 'qa' ? '发布提问' : '发布' }}</HlButton>
+            </form>
+            <HlCard v-if="pendingId" class="appeal">
+                <p>内容已保存，正在等待审核，请勿重复发布。</p>
+                <HlField label="申诉理由" for-id="composer-appeal"><HlTextarea id="composer-appeal" v-model="appeal" placeholder="说明申诉理由" /></HlField>
+                <HlButton :disabled="!appeal.trim()" @click="submitAppeal">提交申诉</HlButton>
+                <Payment pay-type="alipay" business-type="AD_POST_PUBLISH" :business-id="pendingId" button-text="支付发布费用" @success="router.push('/question/' + pendingId)" />
+                <RouterLink to="/user/history">查看我的帖子</RouterLink>
+            </HlCard>
+        </HlCard>
+    </section>
+</template>
+<style scoped>
+.composer { max-width: 760px; margin: 0 auto; }
+.composer, .paper, .fields, .appeal { display: grid; min-width: 0; gap: var(--hl-space-5); }
+.paper header h1 { font-size: var(--hl-text-3xl); margin: var(--hl-space-3) 0; }
+.paper header p, .appeal p { margin: 0; color: var(--hl-ink-2); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--hl-space-4); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--hl-space-2); }
+.chips button { padding: 0; border: 0; max-width: 100%; background: none; cursor: pointer; }
+.chips button:disabled { opacity: .55; }
+.chips .hl-chip { white-space: normal; overflow-wrap: anywhere; }
+.tag-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hl-space-2); margin-top: var(--hl-space-2); }
+.uploads { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); gap: var(--hl-space-2); }
+.preview, .picker { position: relative; }
+.preview button { position: absolute; top: var(--hl-space-1); right: var(--hl-space-1); }
+.picker { display: grid; align-content: center; justify-items: center; gap: var(--hl-space-1); min-height: 6rem; border: var(--hl-sticker-border); border-style: dashed; border-radius: var(--hl-radius-md); background: var(--hl-line-soft); color: var(--hl-line-text); cursor: pointer; }
+.picker:focus-within { box-shadow: var(--hl-focus-ring); }
+.fields [role="alert"] { color: var(--hl-danger-text); }
+.appeal { background: var(--hl-sun-soft); }
+@media (max-width: 1023.98px) {
+    .chips button, .fields .hl-checkbox, .fields :deep(.hl-stars__btn) { min-height: 44px; min-width: 44px; }
+    .preview button { min-width: 44px; }
+}
+@media (max-width: 639px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+</style>
