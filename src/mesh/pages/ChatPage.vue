@@ -16,6 +16,8 @@ const scroll = ref<HTMLElement>()
 let pending: { text: string, clientId: string } | undefined
 let sequence = 0
 let timer: ReturnType<typeof setInterval>
+let initializedThread = ''
+let lastReportedReadId = ''
 function chatTime(value:string,relative=false){
     const date=new Date(value),now=new Date(),days=Math.floor((now.getTime()-date.getTime())/86400000)
     if(Number.isNaN(date.getTime()))return ''
@@ -43,10 +45,21 @@ async function load() {
                 scroll.value?.scrollTo({ top: scroll.value.scrollHeight })
             }
             if (request !== sequence) return
-            await social.read(thread, rows.at(-1)?.id || '0')
-            if (request !== sequence) return
-            if (selected.value) selected.value.unread = 0
-            void refreshUnreadCounts()
+            const latestId = rows.at(-1)?.id || ''
+            const latestIncoming = [...rows].reverse().find(m => m.senderId !== meshUser.value?.userId)?.id || ''
+            const hadUnread = (selected.value?.unread || 0) > 0
+            const isInitial = initializedThread !== thread
+            initializedThread = thread
+            const hasNewIncoming = !isInitial && !!latestIncoming && latestIncoming !== lastReportedReadId
+            if (isInitial && !hadUnread) {
+                lastReportedReadId = latestIncoming
+            } else if (latestId && (hadUnread || hasNewIncoming)) {
+                await social.read(thread, latestId)
+                if (request !== sequence) return
+                lastReportedReadId = latestIncoming || latestId
+                if (selected.value) selected.value.unread = 0
+                void refreshUnreadCounts()
+            }
         }
         error.value = ''
     } catch (e) {
@@ -58,6 +71,8 @@ watch([id, () => meshUser.value?.userId], () => {
     conversations.value = []
     historyEnd.value = false
     pending = undefined
+    initializedThread = ''
+    lastReportedReadId = ''
     draft.value = ''
     error.value = ''
     void load()

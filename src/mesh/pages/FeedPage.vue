@@ -27,8 +27,8 @@ const keyword = ref(search.value)
 const tag = ref(routeTag)
 const category = ref('')
 const region = ref('')
-const page = ref(1)
-const total = ref(0)
+const nextCursor = ref<string | null>(null)
+const hasMore = ref(false)
 const loading = ref(true)
 const error = ref('')
 const posts = ref<MeshPost[]>([])
@@ -48,13 +48,12 @@ const categories = [
 ] as const
 const regions = ['', '港岛', '九龙', '新界', '深圳', '薄扶林', '中环', '铜锣湾', '旺角', '尖沙咀', '红磡', '观塘', '沙田', '大埔', '将军澳', '荃湾', '屯门', '元朗']
 const lifeTags = ['新生', '校园', '美食', '探店', '王者', '搭子', '周末', '锐评', '从夯到拉', '港大牙医', '港大医学院', '港大计算机']
-const done = computed(() => page.value * 20 >= total.value)
+const done = computed(() => !hasMore.value)
 let sequence = 0
 let homeSequence = 0
 let stageStarted = false
 const active = ref(true)
-let failedPage = 1
-let failedRefresh = false
+let failedCursor: string | null = null
 async function loadCourses() {
     pkLoading.value = true
     pkError.value = ''
@@ -86,26 +85,24 @@ async function loadHome() {
         if (stamp === homeSequence) home.value = result
     } catch (e) { if (active.value && stamp === homeSequence) toast.error((e as Error).message) }
 }
-function requestPage(current: number) {
-    return contentApi.list({ kind, keyword: keyword.value, tag: tag.value, category: category.value, region: region.value, current, size: 20 })
+function requestPage(cursor: string | null) {
+    const base = { kind, keyword: keyword.value, tag: tag.value, category: category.value, region: region.value, size: 20 }
+    return contentApi.list(cursor ? { ...base, cursor } : { ...base, current: 1 })
 }
-async function fetchPage(nextPage: number, refreshAll = false) {
+async function fetchPage(cursor: string | null = null) {
     const stamp = ++sequence
     loading.value = true
     error.value = ''
     try {
-        const results = refreshAll
-            ? await Promise.all(Array.from({ length: nextPage }, (_, i) => requestPage(i + 1)))
-            : [await requestPage(nextPage)]
+        const result = await requestPage(cursor)
         if (stamp !== sequence) return
-        const existing = refreshAll || nextPage === 1 ? [] : posts.value
-        posts.value = [...new Map([...existing, ...results.flatMap(r => r.records)].map(p => [p.id, p])).values()]
-        total.value = results[0]!.total
-        page.value = Math.min(nextPage, Math.max(1, Math.ceil(total.value / 20)))
+        const existing = cursor ? posts.value : []
+        posts.value = [...new Map([...existing, ...result.records].map(p => [p.id, p])).values()]
+        nextCursor.value = result.nextCursor ?? null
+        hasMore.value = result.hasMore ?? (result.records.length >= 20 && posts.value.length < result.total)
     } catch (e) {
         if (stamp === sequence) {
-            failedPage = nextPage
-            failedRefresh = refreshAll
+            failedCursor = cursor
             error.value = (e as Error).message
         }
     } finally {
@@ -119,13 +116,14 @@ async function fetchPage(nextPage: number, refreshAll = false) {
         }
     }
 }
-function load() { return fetchPage(1) }
-function refresh() { return fetchPage(page.value, true) }
+function load() { return fetchPage(null) }
+function refresh() { return fetchPage(null) }
 function refreshHome() { void refresh(); void loadHome() }
-function loadMore() { if (active.value && !loading.value && !done.value) void fetchPage(page.value + 1) }
+function loadMore() { if (active.value && !loading.value && !done.value && nextCursor.value) void fetchPage(nextCursor.value) }
 watch([tag, category, region, () => meshUser.value?.userId], () => {
     posts.value = []
-    page.value = 1
+    nextCursor.value = null
+    hasMore.value = false
     if (active.value) void load()
 }, { immediate: true })
 onMounted(() => { if (isHome) void loadHome() })
@@ -225,7 +223,7 @@ async function quickPublish() {
                         <HlChip :active="tag === t" interactive>#{{ t }}</HlChip>
                     </button>
                 </div>
-                <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="fetchPage(failedPage, failedRefresh)" />
+                <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="fetchPage(failedCursor)" />
                 <HlSkeleton v-if="loading && !posts.length" height="8rem" />
                 <HlState v-else-if="!posts.length && !error" :title="kind === 'qa' ? '暂无问题' : '暂无内容'" description="试试其他标签，或发布第一条内容"
                     :action-label="kind === 'qa' ? '发布提问' : '发布内容'" @action="create" />

@@ -72,6 +72,8 @@ export interface Page<T> {
     current: number
     size: number
     pages: number
+    nextCursor?: string | null
+    hasMore?: boolean | null
 }
 export interface HomeInfo {
     announcements: { id: string; title: string; content: string; createdAt: string; pinned?: boolean; category?: string }[]

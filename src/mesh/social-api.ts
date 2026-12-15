@@ -58,7 +58,14 @@ export interface Profile {
     cleanliness?: string
     occupation?: string
 }
+export interface UnreadCounts {
+    chat: number
+    notice: number
+    system: number
+    total: number
+}
 export const social = {
+    unread: () => api.get<UnreadCounts>('/java/mesh/unread'),
     badges: (id: string) =>
         api.get<{ code: string; name: string; description: string; symbol: string }[]>(
             `/java/mesh/public/users/${id}/badges`
