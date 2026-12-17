@@ -22,11 +22,16 @@ async function load() {
 watch(() => [route.params.id, meshUser.value?.userId], load, { immediate: true })
 </script>
 <template>
-    <HlState v-if="!meshUser" kind="gated" title="登录后编辑自己的内容" description="使用发布这条内容的账号登录" action-label="登录" @action="authDialog = 'login'" />
-    <HlState v-else-if="error" kind="error" :description="error" action-label="重试" @action="load">
-        <RouterLink to="/profile/posts">返回个人中心</RouterLink>
-    </HlState>
-    <HlSkeleton v-else-if="loading || !post" height="12rem" />
-    <CommerceCreatePage v-else-if="['market','rental'].includes(post.kind)" :key="post.id" :initial="post" />
-    <CreatePage v-else :key="post.id" :initial="post" />
+    <div class="edit-content">
+        <HlState v-if="!meshUser" kind="gated" title="登录后编辑自己的内容" description="使用发布这条内容的账号登录" action-label="登录" @action="authDialog = 'login'" />
+        <HlState v-else-if="error" kind="error" :description="error" action-label="重试" @action="load">
+            <RouterLink to="/profile/posts">返回个人中心</RouterLink>
+        </HlState>
+        <HlSkeleton v-else-if="loading || !post" height="12rem" />
+        <CommerceCreatePage v-else-if="['market','rental'].includes(post.kind)" :key="post.id" :initial="post" />
+        <CreatePage v-else :key="post.id" :initial="post" />
+    </div>
 </template>
+<style scoped>
+.edit-content { max-width: 760px; margin: auto; }
+</style>

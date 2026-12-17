@@ -22,12 +22,12 @@ export interface ZoneMeta {
 }
 
 export const LINES: LineMeta[] = [
-    { key: 'qa', label: '问答', zone: 'square', route: '/home', icon: 'chat', createKind: 'qa', tagline: '港大热问与学长解答' },
-    { key: 'job', label: '求职', zone: 'square', route: '/jobs', icon: 'briefcase', createKind: 'job', tagline: '内推、实习与面试情报' },
-    { key: 'life', label: '生活', zone: 'square', route: '/life', icon: 'sparkles', createKind: 'life', tagline: '校园日常、美食与搭子' },
-    { key: 'course', label: '课程', zone: 'course', route: '/courses', icon: 'book', tagline: '选课档案、资料与 PK 对决' },
-    { key: 'market', label: '二手', zone: 'market', route: '/marketplace', icon: 'tag', createKind: 'market', tagline: '闲置流转与毕业出物' },
-    { key: 'rental', label: '租房', zone: 'market', route: '/rental', icon: 'home', createKind: 'rental', tagline: '港岛租房与高契合寻室友' }
+    { key: 'qa', label: '问答', zone: 'square', route: '/home', icon: 'chat', createKind: 'qa', tagline: '向港大同学提问，分享经验' },
+    { key: 'course', label: '课程', zone: 'course', route: '/courses', icon: 'book', tagline: '选课评价、资料与课程对比' },
+    { key: 'job', label: '求职', zone: 'square', route: '/jobs', icon: 'briefcase', createKind: 'job', tagline: '内推、实习与面试经验' },
+    { key: 'life', label: '生活', zone: 'square', route: '/life', icon: 'sparkles', createKind: 'life', tagline: '校园日常、美食与活动' },
+    { key: 'market', label: '二手', zone: 'market', route: '/marketplace', icon: 'tag', createKind: 'market', tagline: '闲置物品转让与求购' },
+    { key: 'rental', label: '租房', zone: 'market', route: '/rental', icon: 'home', createKind: 'rental', tagline: '发布房源与寻找室友' }
 ]
 
 export const LINE_MAP: Record<LineKey, LineMeta> = Object.fromEntries(
@@ -42,7 +42,6 @@ export const ZONES: ZoneMeta[] = [
 
 export const CREATABLE_LINES: LineMeta[] = LINES.filter((line) => Boolean(line.createKind))
 
-/** Resolve the active transit line from a Vue Router location. */
 export const lineFromRoute = (route: Pick<RouteLocationNormalizedLoaded, 'path' | 'params' | 'meta'>): LineKey => {
     if (route.path.startsWith('/create/')) {
         const kind = String(route.params.kind || 'qa')
@@ -60,12 +59,4 @@ export const lineFromRoute = (route: Pick<RouteLocationNormalizedLoaded, 'path' 
 
 export const zoneFromLine = (line: LineKey): ZoneKey => LINE_MAP[line].zone
 
-/** Produce a deterministic decorative sticker tilt between -maxDeg and +maxDeg. */
-export const deterministicTilt = (seed: string, maxDeg = 2): number => {
-    let hash = 0
-    for (let i = 0; i < seed.length; i++) {
-        hash = (hash * 31 + seed.charCodeAt(i)) | 0
-    }
-    const normalized = ((Math.abs(hash) % 100) / 100) * 2 - 1
-    return Number((normalized * maxDeg).toFixed(2))
-}
+export const deterministicTilt = (_seed: string, _maxDeg = 2): number => 0

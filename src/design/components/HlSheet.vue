@@ -109,9 +109,8 @@ onBeforeUnmount(() => {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-radius: var(--hl-radius-sheet);
-    border: var(--hl-sticker-border);
-    background: var(--hl-surface);
+    border-radius: var(--hl-radius-tile);
+    background: var(--hl-surface-raised);
     box-shadow: var(--hl-shadow-float);
     animation: hl-fade-up var(--hl-dur-state) var(--hl-ease-out);
 }
@@ -125,14 +124,14 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 18px 20px 12px;
-    border-bottom: 1.5px solid var(--hl-stroke);
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--hl-stroke);
 }
 
 .hl-sheet__title {
     margin: 0;
     font-size: var(--hl-text-lg);
-    font-weight: 900;
+    font-weight: 600;
     color: var(--hl-ink);
 }
 
@@ -142,11 +141,15 @@ onBeforeUnmount(() => {
     justify-content: center;
     width: 36px;
     height: 36px;
-    border-radius: 50%;
-    border: var(--hl-sticker-border);
-    background: var(--hl-surface-sunken);
-    color: var(--hl-ink);
+    border-radius: var(--hl-radius-md);
+    border: 0;
+    background: transparent;
+    color: var(--hl-ink-2);
     cursor: pointer;
+}
+
+.hl-sheet__close:hover {
+    background: var(--hl-surface-sunken);
 }
 
 .hl-sheet__body {
@@ -159,7 +162,7 @@ onBeforeUnmount(() => {
     justify-content: flex-end;
     gap: 10px;
     padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
-    border-top: 1.5px solid var(--hl-stroke);
+    border-top: 1px solid var(--hl-stroke);
 }
 
 @media (max-width: 1023.98px) {
@@ -172,7 +175,6 @@ onBeforeUnmount(() => {
         max-width: 100%;
         max-height: 88dvh;
         border-radius: var(--hl-radius-sheet) var(--hl-radius-sheet) 0 0;
-        border-bottom: 0;
     }
 
     .hl-sheet__grabber {

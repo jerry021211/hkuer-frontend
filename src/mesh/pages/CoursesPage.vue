@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { HlButton, HlCard, HlChip, HlCounter, HlField, HlInfiniteList, HlInput, HlSegmented, HlSelect, HlSkeleton, HlStars, HlState, navigateWithTransition, toast } from '@/design'
+import { HlButton, HlCard, HlChip, HlCounter, HlInfiniteList, HlInput, HlSegmented, HlSelect, HlSkeleton, HlStars, HlState, navigateWithTransition, toast } from '@/design'
 import { courses, type Course } from '../course-api'
 import { requireSession, meshUser } from '../session'
 import GroupDialog from '../components/GroupDialog.vue'
@@ -17,8 +17,7 @@ const loading = ref(false), error = ref(''), expanded = ref(false)
 const groups = ref<NonNullable<Profile['groups']>>([]), groupLoading = ref(false), groupError = ref(''), selectedGroup = ref('')
 const scopes = [{ value: 'all', label: '全部课程' }, { value: 'mine', label: '我参与的' }, { value: 'groups', label: '我的组队' }]
 const sorts = [{ value: 'code', label: '按代码排序' }, { value: 'rating', label: '按评分排序' }, { value: 'reviews', label: '按评价数排序' }]
-const levels = [['', '全部级别'], ['UG', '本科 UG'], ['PG', '研究生 PG']] as const
-const visibleSubjects = computed(() => expanded.value ? subjects.value : subjects.value.slice(0, 12))
+const levels = [{ value: '', label: '全部' }, { value: 'UG', label: 'UG' }, { value: 'PG', label: 'PG' }]
 let sequence = 0, groupSequence = 0, timer: ReturnType<typeof setTimeout> | undefined
 async function load(next = 1) {
     const stamp = ++sequence
@@ -83,11 +82,22 @@ function rate(c: Course) { return Math.round(100 * c.recommendCount / (c.recomme
 </script>
 <template>
     <section class="catalog" data-line="course">
-        <HlCard line="course" variant="tile" filled class="hero">
-            <div><h1 class="hl-display">课程库 <span><HlCounter :value="total" /> 门</span></h1><p>浏览评分、写下你的修课心得</p></div>
-            <HlButton variant="sun" @click="router.push('/courses/pk')">选课 PK 擂台 →</HlButton>
-        </HlCard>
-        <HlSegmented :model-value="scope" :options="scopes" aria-label="课程范围" @update:model-value="selectScope" />
+        <header class="board-head">
+            <div><h1>课程评价</h1><p><HlCounter :value="total" /> 门课程 · 查看评分与修课心得</p></div>
+            <HlButton variant="secondary" @click="router.push('/courses/pk')">选课 PK →</HlButton>
+        </header>
+        <div class="toolbar">
+            <HlSegmented :model-value="scope" :options="scopes" aria-label="课程范围" @update:model-value="selectScope" />
+            <template v-if="scope !== 'groups'">
+                <HlInput id="filter-code" v-model="code" type="search" placeholder="课程代码" />
+                <HlInput id="filter-name" v-model="name" type="search" placeholder="课程名称" />
+                <HlSelect id="filter-sort" v-model="sort" :options="sorts" aria-label="排序" />
+                <HlSegmented v-model="level" :options="levels" aria-label="课程级别" />
+                <HlButton v-if="subjects.length" size="sm" :aria-expanded="expanded" @click="expanded = !expanded">
+                    {{ subject || '学科' }} {{ expanded ? '收起' : '展开' }}
+                </HlButton>
+            </template>
+        </div>
         <template v-if="scope === 'groups'">
             <HlState v-if="groupError" kind="error" :description="groupError" action-label="重试" @action="loadGroups" />
             <HlSkeleton v-else-if="groupLoading" height="6rem" />
@@ -96,31 +106,37 @@ function rate(c: Course) { return Math.round(100 * c.recommendCount / (c.recomme
                 <RouterLink :to="'/courses/' + g.courseId">查看课程</RouterLink><HlButton size="sm" @click="selectedGroup = g.id">查看小组</HlButton></HlCard>
         </template>
         <template v-else>
-            <HlCard line="course" class="filters">
-                <div class="search">
-                    <HlField label="课程编号" for-id="filter-code"><HlInput id="filter-code" v-model="code" type="search" placeholder="如 COMP 或 3002" /></HlField>
-                    <HlField label="课程名称" for-id="filter-name"><HlInput id="filter-name" v-model="name" type="search" placeholder="如 machine learning" /></HlField>
-                    <HlField label="排序" for-id="filter-sort"><HlSelect id="filter-sort" v-model="sort" :options="sorts" /></HlField>
-                </div>
-                <nav class="rail" aria-label="课程级别"><button v-for="[value, label] in levels" :key="value" :aria-pressed="level === value" @click="level = value">
-                    <HlChip line="course" :active="level === value" interactive>{{ label }}</HlChip></button></nav>
-                <nav class="rail" :class="{ expanded }" aria-label="学科"><button :aria-pressed="!subject" @click="subject = ''"><HlChip line="course" :active="!subject" interactive>全部学科</HlChip></button>
-                    <button v-for="s in visibleSubjects" :key="s.subject" :aria-pressed="subject === s.subject" @click="subject = s.subject">
-                        <HlChip line="course" :active="subject === s.subject" interactive>{{ s.subject }}</HlChip></button></nav>
-                <HlButton v-if="subjects.length > 12" size="sm" variant="ghost" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '收起' : '展开全部 (' + subjects.length + ')' }}</HlButton>
-            </HlCard>
+            <nav v-if="expanded" class="subjects" aria-label="学科">
+                <button class="filter" :aria-pressed="!subject" @click="subject = ''"><HlChip :active="!subject" interactive>全部学科</HlChip></button>
+                <button v-for="s in subjects" :key="s.subject" class="filter" :aria-pressed="subject === s.subject" @click="subject = s.subject">
+                    <HlChip :active="subject === s.subject" interactive>{{ s.subject }}</HlChip>
+                </button>
+            </nav>
             <HlSkeleton v-if="loading && !items.length" height="8rem" />
             <HlState v-else-if="error && !items.length" kind="error" :description="error" action-label="重试" @action="load()" />
             <HlState v-else-if="!items.length" title="暂无匹配课程" description="试试其他关键词或筛选条件" />
             <template v-else>
-                <div class="trades"><a v-for="c in items" :key="c.id" :href="router.resolve('/courses/' + c.id).href" @click="open($event, c.id)">
-                    <HlCard line="course" interactive class="trade">
-                        <header><HlChip active line="course" class="hl-mono">{{ c.code }}</HlChip><HlChip line="course" variant="soft">{{ c.subject }}</HlChip></header>
-                        <h2 class="hl-display">{{ c.name }}</h2><p v-if="c.subtitle">{{ c.subtitle }}</p>
-                        <div class="rating"><HlStars :model-value="Number(c.rating) || 0" /><span>{{ c.reviewCount ? Number(c.rating).toFixed(1) + ' · ' + c.reviewCount + ' 条评价' : '暂无评价' }}</span>
-                            <HlChip variant="minibus" line="course">{{ c.credits }} 学分</HlChip></div>
-                        <div v-if="c.recommendCount + c.dislikeCount > 0" class="power"><small>推荐率 {{ rate(c) }}%</small><progress max="100" :value="rate(c)" aria-label="推荐率" /></div>
-                    </HlCard></a></div>
+                <div class="courses">
+                    <a v-for="c in items" :key="c.id" :href="router.resolve('/courses/' + c.id).href" @click="open($event, c.id)">
+                        <article class="course hl-numeric">
+                            <span class="code hl-mono">{{ c.code }}</span>
+                            <div class="name">
+                                <h2>{{ c.name }}</h2>
+                                <span>{{ [c.subject, c.subtitle].filter(Boolean).join(' · ') }}</span>
+                            </div>
+                            <div class="rating">
+                                <HlStars :model-value="Number(c.rating) || 0" :size="14" />
+                                <span>{{ c.reviewCount ? Number(c.rating).toFixed(1) + ' · ' + c.reviewCount + ' 条评价' : '暂无评价' }}</span>
+                            </div>
+                            <div v-if="c.recommendCount + c.dislikeCount > 0" class="recommend">
+                                推荐率 {{ rate(c) }}%
+                                <div class="track"><span :style="{ width: rate(c) + '%' }"></span></div>
+                            </div>
+                            <span v-else class="recommend">暂无投票</span>
+                            <span class="credits">{{ c.credits }} 学分</span>
+                        </article>
+                    </a>
+                </div>
                 <HlInfiniteList :loading="loading" :done="page >= pages" :error="error" @load="!loading && load(page + 1)" />
             </template>
         </template>
@@ -128,31 +144,37 @@ function rate(c: Course) { return Math.round(100 * c.recommendCount / (c.recomme
     </section>
 </template>
 <style scoped>
-.catalog, .filters, .trades, .trade { display: grid; min-width: 0; gap: var(--hl-space-3); }
-.catalog { gap: var(--hl-space-4); }
-.catalog > .hl-segmented, .filters > button { justify-self: start; }
-.hero, .trade header, .rating, .group-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hl-space-2); }
-.hero { justify-content: space-between; padding: var(--hl-space-6); }
-.hero h1, .trade h2, .trade p { margin: 0; }
-.hero h1 { font-size: var(--hl-text-3xl); }
-.hero h1 span { font-size: var(--hl-text-lg); }
-.hero p { margin: var(--hl-space-2) 0 0; }
-.search { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) minmax(0,.65fr); gap: var(--hl-space-3); }
-.rail { display: flex; min-width: 0; gap: var(--hl-space-2); overflow-x: auto; scrollbar-width: none; padding: var(--hl-space-1); }
-.rail::-webkit-scrollbar { display: none; }
-.rail.expanded { flex-wrap: wrap; }
-.rail button { background: none; border: 0; padding: 0; cursor: pointer; }
-.trades { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.trade { align-content: start; height: 100%; border: var(--hl-sticker-border); box-shadow: var(--hl-shadow-pop-sm); overflow-wrap: anywhere; }
-.trade header { justify-content: space-between; }
-.trade header .hl-chip { white-space: normal; }
-.trade h2 { font-size: var(--hl-text-xl); }
-.trade p, .rating, .power small { color: var(--hl-ink-2); font-size: var(--hl-text-sm); }
-.power { display: grid; gap: var(--hl-space-1); }
-progress { width: 100%; height: var(--hl-space-2); accent-color: var(--hl-course-fill); }
-@media (max-width: 1023.98px) {
-    .trades { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .rail button, .catalog :deep(.hl-segmented__item) { min-height: 44px; }
+.catalog { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; text-align: left; }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.board-head > div { min-width: 0; }
+.board-head h1, .board-head p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board-head h1 { font-size: 20px; font-weight: 600; }
+.board-head p { color: var(--hl-ink-3); font-size: var(--hl-text-sm); }
+.toolbar, .group-row, .subjects { display: flex; align-items: center; gap: 10px; }
+.group-row, .subjects { flex-wrap: wrap; }
+.toolbar { overflow-x: auto; padding-block: 4px; scrollbar-width: none; }
+.toolbar > * { flex: none; }
+.toolbar .hl-input-wrap { flex: 1 0 124px; min-height: 36px; padding: 0 10px; }
+.toolbar :deep(.hl-input), .toolbar .hl-select { font-size: 13px; }
+.toolbar .hl-select { width: auto; height: 36px; padding: 0 10px; }
+.filter { background: none; border: 0; padding: 0; cursor: pointer; }
+.courses { overflow: hidden; background: var(--hl-surface); border: var(--hl-card-border); border-radius: var(--hl-radius-card); }
+.courses > a { display: block; }
+.courses > a + a { border-top: var(--hl-card-border); }
+.course { display: grid; grid-template-columns: 104px minmax(0, 1fr) 136px 108px 70px; align-items: center; gap: 20px; padding: 16px 20px; font-size: 13px; color: var(--hl-ink-3); transition: background-color var(--hl-dur-press); }
+.course:hover, .code { background: var(--hl-surface-sunken); }
+.code { justify-self: start; padding: 3px 8px; border-radius: var(--hl-radius-sm); color: var(--hl-ink-2); overflow-wrap: anywhere; }
+.name { overflow-wrap: anywhere; }
+.name h2 { margin: 0 0 2px; font-size: 15px; font-weight: 600; color: var(--hl-ink); }
+.course:hover h2 { color: var(--hl-accent-text); }
+.rating, .recommend { display: grid; gap: 5px; color: var(--hl-ink-2); }
+.track { height: 4px; background: var(--hl-stroke); border-radius: 4px; }
+.track span { display: block; height: 100%; border-radius: inherit; background: var(--hl-accent); }
+.credits { text-align: right; }
+@media (max-width: 799px) {
+    .course { grid-template-columns: minmax(0, 1fr) 100px; gap: 8px 12px; padding: 14px; }
+    .credits { grid-area: 1 / 2; }
+    .name { grid-column: 1 / -1; }
+    .rating, .recommend { font-size: 12px; }
 }
-@media (max-width: 639px) { .trades, .search { grid-template-columns: minmax(0,1fr); } }
 </style>

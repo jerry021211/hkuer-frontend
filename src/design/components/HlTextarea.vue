@@ -39,8 +39,8 @@ const emit = defineEmits<{
     min-height: 96px;
     padding: 12px 14px;
     border-radius: var(--hl-radius-md);
-    border: 1.5px solid var(--hl-control-border) !important;
-    background: var(--hl-surface) !important;
+    border: 1px solid var(--hl-control-border) !important;
+    background: var(--hl-surface-sunken) !important;
     font-size: var(--hl-text-md);
     line-height: 1.55;
     color: var(--hl-ink) !important;
@@ -54,7 +54,7 @@ const emit = defineEmits<{
 
 .hl-textarea:focus {
     outline: none;
-    border-color: var(--hl-ink);
+    border-color: var(--hl-accent) !important;
     box-shadow: var(--hl-focus-ring);
 }
 </style>

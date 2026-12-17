@@ -7,7 +7,7 @@ const props = withDefaults(
     }>(),
     {
         size: 18,
-        strokeWidth: 1.9
+        strokeWidth: 1.7
     }
 )
 
@@ -24,6 +24,7 @@ const paths: Record<string, string> = {
     empty: 'M20 16a9 9 0 0 0-13-12M3 7a9 9 0 0 0 1 10l-2 5 6-2a9 9 0 0 0 9-1M2 2l20 20',
     search: 'M21 21l-5-5 M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16',
     plus: 'M12 5v14M5 12h14',
+    mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM2 6l10 7 10-7',
     chat: 'M21 11a9 9 0 0 1-9 9H4l-3 2 1-6A9 9 0 1 1 21 11Z',
     heart: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',
     bookmark: 'M6 3h12v19l-6-4-6 4Z',

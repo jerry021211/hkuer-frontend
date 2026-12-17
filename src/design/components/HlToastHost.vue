@@ -14,7 +14,7 @@ import HlIcon from './HlIcon.vue'
                 @click="dismissToast(item.id)"
             >
                 <HlIcon
-                    :name="item.kind === 'error' ? 'x' : item.kind === 'success' ? 'check' : 'sparkles'"
+                    :name="item.kind === 'error' ? 'x' : item.kind === 'success' ? 'check' : 'bell'"
                     :size="16"
                 />
                 <span>{{ item.text }}</span>
@@ -44,30 +44,23 @@ import HlIcon from './HlIcon.vue'
     align-items: center;
     gap: 8px;
     padding: 10px 16px;
-    border-radius: var(--hl-radius-pill);
-    border: var(--hl-sticker-border);
-    background: var(--hl-surface);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    border-radius: var(--hl-radius-md);
+    background: var(--hl-surface-raised);
     color: var(--hl-ink);
     font-size: var(--hl-text-sm);
-    font-weight: 800;
-    box-shadow: var(--hl-shadow-pop);
+    font-weight: 500;
+    box-shadow: var(--hl-shadow-float);
     cursor: pointer;
     animation: hl-fade-up var(--hl-dur-state) var(--hl-ease-out);
 }
 
-.hl-toast--success {
-    background: var(--hl-qa-fill);
-    color: var(--hl-qa-on-fill);
+.hl-toast--success .hl-icon {
+    color: var(--hl-accent-text);
 }
 
-.hl-toast--error {
-    background: var(--hl-danger);
-    color: var(--hl-on-danger);
-}
-
-.hl-toast--info,
-.hl-toast--loading {
-    background: var(--hl-sun);
-    color: var(--hl-on-sun);
+.hl-toast--error .hl-icon {
+    color: var(--hl-danger-text);
 }
 </style>

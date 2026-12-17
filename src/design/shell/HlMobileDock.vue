@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { zoneFromLine, type LineKey } from '../lines'
 import { totalUnreadCount } from '../unread'
+import { authDialog, meshUser } from '@/mesh/session'
 import HlIcon from '../components/HlIcon.vue'
 import HlBadge from '../components/HlBadge.vue'
 
@@ -14,74 +15,64 @@ const emit = defineEmits<{
     openCreate: []
 }>()
 
-const isInbox = computed(() => props.activePath.startsWith('/chat') || props.activePath.startsWith('/notifications'))
-const activeZone = computed(() => (isInbox.value ? 'inbox' : zoneFromLine(props.activeLine)))
+const activeZone = computed(() => {
+    if (props.activePath.startsWith('/profile')) return 'profile'
+    if (props.activePath.startsWith('/chat') || props.activePath.startsWith('/notifications')) return 'inbox'
+    return zoneFromLine(props.activeLine)
+})
 </script>
 
 <template>
-    <div class="hl-mobile-dock-wrap">
-        <nav class="hl-mobile-dock" aria-label="底部主导航">
-            <RouterLink to="/home" class="hl-tab-item" :class="{ 'is-active': activeZone === 'square' }">
-                <HlIcon name="tram" :size="20" />
-                <span>广场</span>
-            </RouterLink>
+    <nav class="hl-mobile-dock" aria-label="底部主导航">
+        <RouterLink
+            to="/home"
+            class="hl-tab-item"
+            :class="{ 'is-active': activeZone === 'square' || activeZone === 'market' }"
+        >
+            <HlIcon name="home" :size="20" />
+            <span>首页</span>
+        </RouterLink>
 
-            <RouterLink to="/courses" class="hl-tab-item" :class="{ 'is-active': activeZone === 'course' }">
-                <HlIcon name="book" :size="20" />
-                <span>课程</span>
-            </RouterLink>
+        <RouterLink to="/courses" class="hl-tab-item" :class="{ 'is-active': activeZone === 'course' }">
+            <HlIcon name="book" :size="20" />
+            <span>课程</span>
+        </RouterLink>
 
-            <button type="button" class="hl-tab-fab hl-tactile" aria-label="发布内容" @click="emit('openCreate')">
-                <HlIcon name="plus" :size="24" :stroke-width="2.5" />
-            </button>
+        <button type="button" class="hl-tab-fab hl-tactile" aria-label="发帖" @click="emit('openCreate')">
+            <HlIcon name="plus" :size="24" />
+        </button>
 
-            <RouterLink to="/marketplace" class="hl-tab-item" :class="{ 'is-active': activeZone === 'market' }">
-                <HlIcon name="tag" :size="20" />
-                <span>集市</span>
-            </RouterLink>
+        <RouterLink to="/chat" class="hl-tab-item" :class="{ 'is-active': activeZone === 'inbox' }">
+            <span class="hl-tab-item__icon">
+                <HlIcon name="mail" :size="20" />
+                <HlBadge :count="totalUnreadCount" />
+            </span>
+            <span>消息</span>
+        </RouterLink>
 
-            <RouterLink to="/chat" class="hl-tab-item" :class="{ 'is-active': activeZone === 'inbox' }">
-                <span class="hl-tab-item__icon-wrap">
-                    <HlIcon name="chat" :size="20" />
-                    <span v-if="totalUnreadCount > 0" class="hl-tab-item__badge">
-                        <HlBadge :count="totalUnreadCount" />
-                    </span>
-                </span>
-                <span>消息</span>
-            </RouterLink>
-        </nav>
-    </div>
+        <RouterLink v-if="meshUser" to="/profile/info" class="hl-tab-item" :class="{ 'is-active': activeZone === 'profile' }">
+            <HlIcon name="user" :size="20" />
+            <span>我的</span>
+        </RouterLink>
+        <button v-else type="button" class="hl-tab-item" @click="authDialog = 'login'">
+            <HlIcon name="user" :size="20" />
+            <span>我的</span>
+        </button>
+    </nav>
 </template>
 
 <style scoped>
-.hl-mobile-dock-wrap {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    height: auto;
-    z-index: var(--hl-z-dock);
-    padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px));
-    pointer-events: none;
-}
-
 .hl-mobile-dock {
-    pointer-events: auto;
-    width: 100%;
-    max-width: 520px;
-    margin: 0 auto;
-    height: 62px;
-    padding: 6px 8px;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--hl-z-dock);
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
-    gap: 6px;
-    border-radius: var(--hl-radius-pill);
-    border: var(--hl-sticker-border);
+    height: calc(var(--hl-tabbar-height) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--hl-stroke);
     background: var(--hl-surface);
-    box-shadow: var(--hl-shadow-float);
 }
 
 .hl-tab-item {
@@ -90,44 +81,48 @@ const activeZone = computed(() => (isInbox.value ? 'inbox' : zoneFromLine(props.
     align-items: center;
     justify-content: center;
     gap: 2px;
-    width: 100%;
-    min-width: 48px;
-    min-height: 46px;
-    border-radius: var(--hl-radius-pill);
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--hl-ink-2);
-    font-size: 11px;
-    font-weight: 800;
-    transition: background-color var(--hl-dur-state) var(--hl-ease-out), color var(--hl-dur-state) var(--hl-ease-out);
+    font-size: var(--hl-text-xs);
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: color var(--hl-dur-press);
 }
 
 .hl-tab-item.is-active {
-    background: var(--hl-primary-bg);
-    color: var(--hl-on-primary);
+    color: var(--hl-accent-text);
 }
 
-.hl-tab-item__icon-wrap {
+.hl-tab-item__icon {
     position: relative;
-    display: inline-flex;
+    display: flex;
 }
 
-.hl-tab-item__badge {
+.hl-tab-item__icon .hl-badge {
     position: absolute;
-    top: -8px;
-    right: -12px;
+    top: -6px;
+    left: 12px;
 }
 
 .hl-tab-fab {
-    width: 52px;
-    height: 52px;
-    margin-top: -14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    border: var(--hl-sticker-border);
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 10px;
+    border: 0;
     background: var(--hl-fab-bg);
     color: var(--hl-fab-ink);
-    box-shadow: var(--hl-shadow-pop);
     cursor: pointer;
+}
+
+.hl-tab-fab:active {
+    background: var(--hl-accent-hover);
 }
 </style>

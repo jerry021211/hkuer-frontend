@@ -42,6 +42,6 @@ const emit = defineEmits<{
 .hl-confirm__msg {
     margin: 0;
     color: var(--hl-ink-2);
-    line-height: 1.6;
+    overflow-wrap: anywhere;
 }
 </style>

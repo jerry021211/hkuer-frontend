@@ -25,83 +25,60 @@ const pickLine = (line: LineMeta) => {
 </script>
 
 <template>
-    <HlSheet :open="props.open" title="发车到哪条线？" max-width="480px" @close="emit('close')">
-        <div class="hl-create-grid">
+    <HlSheet :open="props.open" title="选择发帖版块" max-width="480px" @close="emit('close')">
+        <div class="hl-create-list">
             <button
                 v-for="line in CREATABLE_LINES"
                 :key="line.key"
                 type="button"
-                class="hl-create-sticker hl-tactile"
+                class="hl-create-row hl-tactile"
                 :data-line="line.key"
                 @click="pickLine(line)"
             >
-                <span class="hl-create-sticker__icon">
-                    <HlIcon :name="line.icon" :size="20" />
-                </span>
-                <span class="hl-create-sticker__copy">
-                    <strong>{{ line.label }}</strong>
-                    <small>{{ line.tagline }}</small>
-                </span>
-                <HlIcon name="chevronRight" :size="18" />
+                <span class="hl-minibus-tag">{{ line.label }}</span>
+                <span class="hl-create-row__description">{{ line.tagline }}</span>
+                <HlIcon name="chevronRight" :size="16" />
             </button>
         </div>
     </HlSheet>
 </template>
 
 <style scoped>
-.hl-create-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+.hl-create-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
 }
 
-.hl-create-sticker {
+.hl-create-row {
     display: flex;
     align-items: center;
     gap: 12px;
-    width: 100%;
     padding: 12px 14px;
     text-align: left;
-    border-radius: var(--hl-radius-card);
-    border: var(--hl-sticker-border);
+    border-radius: var(--hl-radius-md);
+    border: 1px solid var(--hl-stroke);
     background: var(--hl-surface);
-    color: var(--hl-ink);
-    box-shadow: var(--hl-shadow-pop-sm);
+    color: var(--hl-ink-3);
     cursor: pointer;
 }
 
-.hl-create-sticker:hover {
-    background: var(--hl-line-soft);
+.hl-create-row:hover {
+    border-color: var(--hl-stroke-strong);
+    background: var(--hl-surface-sunken);
 }
 
-.hl-create-sticker__icon {
-    width: 42px;
-    height: 42px;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 14px;
-    border: var(--hl-sticker-border);
-    background: var(--hl-line-fill);
-    color: var(--hl-line-on-fill);
-}
-
-.hl-create-sticker__copy {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.hl-create-sticker__copy strong {
+.hl-create-row .hl-minibus-tag {
+    color: var(--hl-ink);
     font-size: var(--hl-text-md);
-    font-weight: 900;
 }
 
-.hl-create-sticker__copy small {
-    font-size: var(--hl-text-xs);
+.hl-create-row__description {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--hl-text-sm);
     color: var(--hl-ink-2);
 }
 </style>

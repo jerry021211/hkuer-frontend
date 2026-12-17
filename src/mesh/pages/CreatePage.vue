@@ -201,7 +201,10 @@ async function submitAppeal() {
                 </div>
                 <HlCheckbox v-model="anonymous" label="匿名发布" />
                 <p v-if="error" role="alert">{{ error }}</p>
-                <HlButton type="submit" variant="primary" block :disabled="!canSubmit" :loading="busy">{{ initial ? '保存修改' : kind === 'qa' ? '发布提问' : '发布' }}</HlButton>
+                <footer>
+                    <HlButton :disabled="busy" @click="router.back()">取消</HlButton>
+                    <HlButton type="submit" variant="primary" :disabled="!canSubmit" :loading="busy">{{ initial ? '保存修改' : kind === 'qa' ? '发布提问' : '发布' }}</HlButton>
+                </footer>
             </form>
             <HlCard v-if="pendingId" class="appeal">
                 <p>内容已保存，正在等待审核，请勿重复发布。</p>
@@ -214,9 +217,9 @@ async function submitAppeal() {
     </section>
 </template>
 <style scoped>
-.composer { max-width: 760px; margin: 0 auto; }
+.composer { text-align: left; max-width: 760px; margin: 0 auto; }
 .composer, .paper, .fields, .appeal { display: grid; min-width: 0; gap: var(--hl-space-5); }
-.paper header h1 { font-size: var(--hl-text-3xl); margin: var(--hl-space-3) 0; }
+.paper header h1 { font-size: 20px; margin: var(--hl-space-3) 0; }
 .paper header p, .appeal p { margin: 0; color: var(--hl-ink-2); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--hl-space-4); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--hl-space-2); }
@@ -227,9 +230,10 @@ async function submitAppeal() {
 .uploads { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); gap: var(--hl-space-2); }
 .preview, .picker { position: relative; }
 .preview button { position: absolute; top: var(--hl-space-1); right: var(--hl-space-1); }
-.picker { display: grid; align-content: center; justify-items: center; gap: var(--hl-space-1); min-height: 6rem; border: var(--hl-sticker-border); border-style: dashed; border-radius: var(--hl-radius-md); background: var(--hl-line-soft); color: var(--hl-line-text); cursor: pointer; }
+.picker { display: grid; align-content: center; justify-items: center; gap: var(--hl-space-1); min-height: 6rem; border: 1px dashed var(--hl-control-border); border-radius: var(--hl-radius-md); background: var(--hl-surface-sunken); color: var(--hl-ink-2); cursor: pointer; }
 .picker:focus-within { box-shadow: var(--hl-focus-ring); }
 .fields [role="alert"] { color: var(--hl-danger-text); }
+.fields footer { display: flex; justify-content: flex-end; gap: 10px; border-top: var(--hl-card-border); padding-top: 16px; }
 .appeal { background: var(--hl-sun-soft); }
 @media (max-width: 1023.98px) {
     .chips button, .fields .hl-checkbox, .fields :deep(.hl-stars__btn) { min-height: 44px; min-width: 44px; }

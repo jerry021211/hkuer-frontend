@@ -10,6 +10,6 @@ const route = useRoute()
     </div>
 </template>
 <style scoped>
-.question-reader { max-width: calc(1080px + var(--hl-space-5)); margin-inline: auto; }
-.return-link { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: var(--hl-space-2); font-weight: 700; }
+.question-reader { text-align: left; max-width: 1044px; margin-inline: auto; }
+.return-link { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: var(--hl-space-2); font-size: 14px; font-weight: 500; color: var(--hl-ink-2); }
 </style>

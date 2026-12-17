@@ -13,6 +13,6 @@ const options = CREATABLE_LINES.map(line => ({
     </nav>
 </template>
 <style scoped>
-.composer-tabs { min-width: 0; }
-@media (max-width: 1023.98px) { .composer-tabs :deep(.hl-segmented__item) { min-height: 44px; } }
+.composer-tabs { min-width: 0; text-align: left; }
+.composer-tabs .hl-segmented { vertical-align: middle; }
 </style>

@@ -59,7 +59,7 @@ async function remove() {
         <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="loadMore" />
         <p v-if="!items.length && !loading && !error && (compact || inline)" class="note">暂无评论</p>
         <HlState v-else-if="!items.length && !loading && !error" title="还没有评论" description="来说说你的想法吧" />
-        <HlCard v-for="item in items" :key="item.callId" variant="bubble" class="thread">
+        <HlCard v-for="item in items" :key="item.callId" class="thread">
             <header class="byline">
                 <HlAvatar :size="32" :name="item.nickname || item.fromNickname" />
                 <strong>{{ item.nickname || item.fromNickname }}</strong><time :datetime="item.createdAt">{{ dateText(item.createdAt) }}</time>
@@ -108,17 +108,20 @@ async function remove() {
 </template>
 <style scoped>
 .threads, .entry, .nested { display: grid; min-width: 0; gap: var(--hl-space-3); }
-.threads { overflow-wrap: anywhere; }
+.threads { text-align: left; overflow-wrap: anywhere; }
 .threads h3, .note { margin: 0; }
-.threads h3 { font-size: var(--hl-text-lg); }
+.threads h3 { font-size: 16px; font-weight: 600; }
+.byline strong { font-size: 14px; font-weight: 500; }
+.thread, .reply { border: 0; border-top: var(--hl-card-border); border-radius: 0; padding: 14px 0 0; background: transparent; }
 .byline, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hl-space-2); }
 .byline time, .note, .threads h3 small { color: var(--hl-ink-3); font-size: var(--hl-text-sm); }
 .byline time { margin-inline-start: auto; }
-.copy { white-space: pre-wrap; margin: var(--hl-space-2) 0; }
-.nested { border-inline-start: var(--hl-sticker-border); margin-top: var(--hl-space-2); padding-inline-start: var(--hl-space-3); }
-.reply { background: var(--hl-surface-sunken); }
-.dense { gap: var(--hl-space-2); }
-.dense .thread, .dense .reply { padding: var(--hl-space-3); }
+.copy { font-size: 16px; line-height: 1.75; white-space: pre-wrap; margin: var(--hl-space-2) 0; }
+.nested { border-left: var(--hl-card-border); margin: 8px 0 0 12px; padding-left: 16px; }
+.reply:first-child { border-top: 0; padding-top: 0; }
+.dense { gap: 8px; }
+.dense .copy, .reply .copy { font-size: 14px; }
+.entry { border-top: var(--hl-card-border); padding-top: 12px; }
 .dense textarea { min-height: 44px; }
 .embedded { padding-top: var(--hl-space-3); border-top: var(--hl-card-border); }
 .entry > .controls:last-child { justify-content: flex-end; }

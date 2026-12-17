@@ -62,10 +62,10 @@ async function submit() {
     </HlCard>
 </template>
 <style scoped>
-.reset-card { max-width: 32rem; margin: var(--hl-space-6) auto; }
-.reset-card h1 { margin: 0; font-size: var(--hl-text-2xl); }
+.reset-card { text-align: left; max-width: 440px; margin: var(--hl-space-6) auto; }
+.reset-card h1 { margin: 0; font-size: 20px; }
 .reset-card p { color: var(--hl-ink-2); }
 .reset-card form { display: grid; gap: var(--hl-space-4); }
 .reset-card [role="alert"] { color: var(--hl-danger-text); }
-.reset-card a { display: grid; place-items: center; min-height: 44px; }
+.reset-card a { color: var(--hl-accent-text); font-size: 14px; display: grid; place-items: center; min-height: 44px; }
 </style>

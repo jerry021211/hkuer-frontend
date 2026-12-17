@@ -1,7 +1,6 @@
 <script lang="ts">
 import type { ObjectDirective } from 'vue'
 
-// HlInput renders a wrapper, so apply native validation to its input.
 export const vInputRules: ObjectDirective<HTMLElement, Record<string, string>> = {
     mounted: applyRules,
     updated: applyRules
@@ -75,7 +74,7 @@ async function submit() {
         <HlSegmented :model-value="authDialog || 'login'" aria-label="账户操作"
             :options="[{ value: 'login', label: '登录' }, { value: 'register', label: '注册' }]"
             @update:model-value="authDialog = $event === 'register' ? 'register' : 'login'" />
-        <form class="boarding" @submit.prevent="submit">
+        <form class="auth-form" @submit.prevent="submit">
             <HlField label="邮箱" for-id="auth-email">
                 <HlInput id="auth-email" v-model="email" v-input-rules="{ required: '' }" autocomplete="username" placeholder="请输入邮箱" />
             </HlField>
@@ -106,13 +105,13 @@ async function submit() {
     </HlSheet>
 </template>
 <style scoped>
-.boarding { display: grid; gap: var(--hl-space-4); margin-top: var(--hl-space-5); }
+.auth-form { display: grid; gap: var(--hl-space-4); margin-top: var(--hl-space-5); }
 .verification { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hl-space-2); }
-.boarding p { margin: 0; }
-.boarding [role="alert"] { color: var(--hl-danger-text); }
-.boarding [role="status"] { color: var(--hl-qa-text); }
-.boarding a { display: inline-flex; align-items: center; width: fit-content; }
+.auth-form p { margin: 0; }
+.auth-form [role="alert"] { color: var(--hl-danger-text); }
+.auth-form [role="status"] { color: var(--hl-accent-text); }
+.auth-form a { color: var(--hl-accent-text); font-size: 14px; display: inline-flex; align-items: center; width: fit-content; }
 @media (max-width: 1023.98px) {
-    .boarding a, :deep(.hl-segmented__item) { min-height: 44px; }
+    .auth-form a { min-height: 44px; }
 }
 </style>

@@ -27,7 +27,6 @@ const editBusy = ref(false)
 const editError = ref('')
 const deleting = ref<MeshAnswer>()
 const answerBusy = ref('')
-const answerDing = ref('')
 
 const actions = {
     same: { field: 'same', count: 'sameCount', icon: 'pin', label: '同问' },
@@ -38,7 +37,6 @@ const actions = {
 } as const
 type Action = keyof typeof actions
 const actionBusy = ref(false)
-const ding = ref<Action>()
 let sequence = 0
 async function load() {
     const stamp = ++sequence
@@ -69,7 +67,6 @@ async function questionAction(kind: Action) {
     p[field] = next
     if (count) p[count] = Math.max(0, oldCount + (next ? 1 : -1))
     actionBusy.value = true
-    ding.value = kind
     try {
         if (kind === 'like') await contentApi.like(p.id, next)
         else if (kind === 'favorite') await contentApi.favorite(p.id, next)
@@ -118,7 +115,6 @@ async function act(answer: MeshAnswer, kind: 'like' | 'accept' | 'delete') {
     if (kind === 'like') {
         answer.liked = !previous
         answer.likeCount = Math.max(0, oldCount + (previous ? -1 : 1))
-        answerDing.value = answer.id
     }
     try {
         await contentApi.answerAction(answer.id, kind, kind === 'like' ? !previous : !answer.accepted)
@@ -141,22 +137,22 @@ async function act(answer: MeshAnswer, kind: 'like' | 'accept' | 'delete') {
             <div v-if="post.tags?.length" class="row tags">
                 <RouterLink v-for="tag in post.tags" :key="tag" :to="'/tag/' + encodeURIComponent(tag)"><HlChip line="qa" variant="soft" interactive>#{{ tag }}</HlChip></RouterLink>
             </div>
-            <HlButton v-if="post.locked" size="sm" variant="sun" @click="requireSession">登录后查看完整内容与回答</HlButton>
+            <HlButton v-if="post.locked" size="sm" variant="secondary" @click="requireSession">登录后查看完整内容与回答</HlButton>
             <div v-else-if="post.content" class="prose" v-html="post.content" />
         </HlCard>
         <aside>
-            <HlCard variant="tile" class="passport">
+            <HlCard variant="tile" class="author">
                 <div class="row"><HlAvatar :name="post.authorName" :src="post.authorAvatar" :size="40" />
                     <RouterLink v-if="post.authorId" :to="'/u/' + post.authorId"><strong>{{ post.authorName }}</strong></RouterLink>
                     <strong v-else>{{ post.authorName }}</strong>
                 </div>
                 <time :datetime="post.createdAt">{{ dateText(post.createdAt) }}</time>
                 <div class="stats hl-mono">{{ post.viewCount || 0 }} 次浏览 · {{ answers.length }} 条回答</div>
-                <div class="row">
+                <div class="row actions">
                     <HlButton v-for="(item, kind) in actions" :key="kind" size="sm"
-                        :variant="post[item.field] ? (kind === 'same' ? 'sun' : 'line') : 'secondary'"
+                        variant="ghost"
                         :aria-pressed="!!post[item.field]" :disabled="actionBusy || post.status !== 1"
-                        :class="{ 'hl-anim-ding': ding === kind }" @animationend="ding = undefined" @click="questionAction(kind)">
+                        @click="questionAction(kind)">
                         <HlIcon :name="item.icon" :size="16" />{{ kind === 'watch' && post.watching ? '已蹲帖' : item.label }} {{ item.count ? post[item.count] || 0 : '' }}
                     </HlButton>
                 </div>
@@ -176,27 +172,29 @@ async function act(answer: MeshAnswer, kind: 'like' | 'accept' | 'delete') {
                     </form>
                 </HlCard>
                 <h2 class="hl-display">回答 <small class="hl-mono">{{ answers.length }}</small></h2>
-                <p v-if="!answers.length">{{ post.locked ? '登录后参与讨论' : '暂无回答，快来抢沙发吧！' }}</p>
-                <HlCard v-for="answer in answers" :key="answer.id" variant="bubble" class="answer-card">
-                    <div class="row">
-                        <HlAvatar :name="answer.authorName" :src="answer.authorAvatar" :size="32" /><strong>{{ answer.authorName }}</strong>
-                        <time :datetime="answer.createdAt">{{ dateText(answer.createdAt) }}</time>
-                        <HlChip v-if="answer.accepted" line="qa" variant="sun" class="stamp hl-anim-stamp"><HlIcon name="check" :size="16" />已采纳</HlChip>
-                    </div>
-                    <div class="prose" v-html="answer.content" />
-                    <div class="row">
-                        <HlButton size="sm" :variant="answer.liked ? 'line' : 'ghost'" :aria-pressed="!!answer.liked" :disabled="!!answerBusy"
-                            :class="{ 'hl-anim-ding': answerDing === answer.id }" @animationend="answerDing = ''" @click="act(answer, 'like')">
-                            <HlIcon name="heart" :size="16" />赞 {{ answer.likeCount || 0 }}
-                        </HlButton>
-                        <HlButton v-if="post.own" size="sm" variant="ghost" :disabled="!!answerBusy" @click="act(answer, 'accept')">{{ answer.accepted ? '取消采纳' : '采纳回答' }}</HlButton>
-                        <template v-if="answer.own">
-                            <HlButton size="sm" variant="ghost" @click="edit(answer)">编辑</HlButton>
-                            <HlButton size="sm" variant="ghost" :disabled="!!answerBusy" @click="deleting = answer">删除</HlButton>
-                        </template>
-                        <ReportAction v-else :id="answer.id" type="ANSWER" />
-                    </div>
-                </HlCard>
+                <p v-if="!answers.length">{{ post.locked ? '登录后参与讨论' : '暂无回答，欢迎分享经验' }}</p>
+                <div v-if="answers.length" class="answers">
+                    <article v-for="answer in answers" :key="answer.id" class="answer-card">
+                        <div class="row">
+                            <HlAvatar :name="answer.authorName" :src="answer.authorAvatar" :size="32" /><strong>{{ answer.authorName }}</strong>
+                            <time :datetime="answer.createdAt">{{ dateText(answer.createdAt) }}</time>
+                            <HlChip v-if="answer.accepted" line="qa" active class="accepted"><HlIcon name="check" :size="16" />已采纳</HlChip>
+                        </div>
+                        <div class="prose" v-html="answer.content" />
+                        <div class="row actions">
+                            <HlButton size="sm" variant="ghost" :aria-pressed="!!answer.liked" :disabled="!!answerBusy"
+                                @click="act(answer, 'like')">
+                                <HlIcon name="heart" :size="16" />赞 {{ answer.likeCount || 0 }}
+                            </HlButton>
+                            <HlButton v-if="post.own" size="sm" variant="ghost" :disabled="!!answerBusy" @click="act(answer, 'accept')">{{ answer.accepted ? '取消采纳' : '采纳回答' }}</HlButton>
+                            <template v-if="answer.own">
+                                <HlButton size="sm" variant="ghost" @click="edit(answer)">编辑</HlButton>
+                                <HlButton size="sm" variant="ghost" :disabled="!!answerBusy" @click="deleting = answer">删除</HlButton>
+                            </template>
+                            <ReportAction v-else :id="answer.id" type="ANSWER" />
+                        </div>
+                    </article>
+                </div>
             </template>
         </div>
         <HlConfirm :open="!!deleting" title="删除回答" message="确定删除这条回答？" danger confirm-label="删除"
@@ -212,22 +210,31 @@ async function act(answer: MeshAnswer, kind: 'like' | 'accept' | 'delete') {
     </div>
 </template>
 <style scoped>
-.reading, .discussion, .passport, .editor { display: grid; gap: var(--hl-space-4); min-width: 0; }
-.reading { align-items: start; overflow-wrap: anywhere; }
+.reading, .discussion, .author, .editor { display: grid; gap: var(--hl-space-4); min-width: 0; }
+.reading { max-width: 1044px; margin-inline: auto; text-align: left; align-items: start; overflow-wrap: anywhere; }
 .question { min-width: 0; }
-.question h1 { font-size: var(--hl-text-3xl); margin: var(--hl-space-3) 0; }
+.question h1 { font-size: 24px; font-weight: 600; line-height: 1.4; margin: var(--hl-space-3) 0; }
 .discussion h2, .discussion > p { margin: 0; }
 .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hl-space-2); }
-.tags a, .passport a { display: inline-flex; align-items: center; min-height: 44px; }
+.tags a, .author a { display: inline-flex; align-items: center; min-height: 44px; }
 .reading time, .stats, .discussion small { font-size: var(--hl-text-sm); color: var(--hl-ink-3); }
 .compose-actions { justify-content: space-between; }
-.prose { margin-block: var(--hl-space-3); line-height: 1.75; white-space: pre-wrap; }
+.prose { font-size: 16px; margin-block: var(--hl-space-3); line-height: 1.75; white-space: pre-wrap; }
 .prose :deep(img) { max-width: 100%; height: auto; border-radius: var(--hl-radius-sm); }
 .prose :deep(pre) { white-space: pre-wrap; }
-.stamp { margin-inline-start: auto; font-weight: 900; box-shadow: var(--hl-shadow-pop-sm); }
+.accepted { margin-left: auto; }
+.answers { background: var(--hl-surface); border: var(--hl-card-border); border-radius: var(--hl-radius-card); }
+.answer-card { padding: 16px 20px; }
+.answer-card + .answer-card { border-top: var(--hl-card-border); }
+.actions { border-top: var(--hl-card-border); padding-top: 8px; gap: 4px; }
+.actions button { padding-inline: 8px; }
+.actions button[aria-pressed=true] { color: var(--hl-accent-text); }
+.discussion h2 { font-size: 18px; }
+strong { font-weight: 600; }
 .editor [role="alert"] { color: var(--hl-danger-text); }
+@media (max-width: 1023.98px) { .reading { max-width: 760px; } }
 @media (min-width: 1024px) {
-    .reading { grid-template-columns: minmax(0, 1fr) 320px; column-gap: var(--hl-space-5); }
+    .reading { grid-template-columns: minmax(0, 1fr) 300px; column-gap: 24px; }
     .reading aside { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: calc(var(--hl-dock-height) + var(--hl-space-4)); }
     .discussion { grid-column: 1; }
 }

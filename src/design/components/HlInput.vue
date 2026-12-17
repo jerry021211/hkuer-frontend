@@ -49,13 +49,13 @@ const emit = defineEmits<{
     min-height: 44px;
     padding: 0 14px;
     border-radius: var(--hl-radius-md);
-    border: 1.5px solid var(--hl-control-border);
-    background: var(--hl-surface);
+    border: 1px solid var(--hl-control-border);
+    background: var(--hl-surface-sunken);
     transition: border-color var(--hl-dur-state) var(--hl-ease-out), box-shadow var(--hl-dur-state) var(--hl-ease-out);
 }
 
 .hl-input-wrap:focus-within {
-    border-color: var(--hl-ink);
+    border-color: var(--hl-accent);
     box-shadow: var(--hl-focus-ring);
 }
 

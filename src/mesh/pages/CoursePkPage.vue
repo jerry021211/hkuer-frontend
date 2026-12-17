@@ -15,7 +15,7 @@ const rating = ref(0), comment = ref(''), shareRating = ref(0), shareComment = r
 const current = computed(() => items.value[index.value])
 const dossier = ref<Course>()
 const { prefersReducedMotion } = useBreakpoint()
-const dx = ref(0), flying = ref(0), dragging = ref(false)
+const dx = ref(0), dragging = ref(false)
 let pointer: number | null = null, startX = 0, started = 0, cardWidth = 0
 let subjectRequest = 0
 const levels = [
@@ -93,7 +93,6 @@ async function vote(recommended: boolean | null) {
     const field = recommended ? 'recommendCount' : 'dislikeCount'
     const oldCount = course[field]
     busy.value = true
-    flying.value = recommended === null ? 0 : recommended ? 1 : -1
     resetDrag()
     if (recommended !== null) {
         voted.value++
@@ -110,7 +109,6 @@ async function vote(recommended: boolean | null) {
         index.value = previousIndex
         rating.value = stars
         comment.value = text
-        flying.value = 0
         toast.error((e as Error).message)
         return
     } finally { busy.value = false }
@@ -118,7 +116,7 @@ async function vote(recommended: boolean | null) {
         courses.detail(course.id).then(result => {
             course.recommendCount = result.recommendCount
             course.dislikeCount = result.dislikeCount
-        }).catch(() => { /* Keep the committed vote until the tally is available. */ })
+        }).catch(() => {})
     }
     if (!current.value && more.value) await nextPage()
 }
@@ -176,20 +174,20 @@ watch(() => current.value?.id, async (id, _, onCleanup) => {
     preview.value = opinion.value = false
     if (!id) return
     try { const data = await courses.detail(id); if (active) dossier.value = data }
-    catch { /* Voting does not require optional review notes. */ }
+    catch {}
 })
 onMounted(() => { window.addEventListener('keydown', keyboard); void loadCounts() })
 onBeforeUnmount(() => window.removeEventListener('keydown', keyboard))
 </script>
 <template>
-    <section class="arcade" data-line="course">
-        <header class="arcade-bar"><RouterLink to="/courses">← 返回课程库</RouterLink>
+    <section class="pk-page" data-line="course">
+        <header class="pk-page-bar"><RouterLink to="/courses">← 返回课程库</RouterLink>
             <strong class="hl-display">选课 PK<span v-if="step === 'vote'"> · {{ subject || '全部学科' }}</span></strong>
             <HlButton icon-only :aria-label="currentTheme === 'dark' ? '切换浅色主题' : '切换深色主题'" @click="toggleTheme"><HlIcon :name="currentTheme === 'dark' ? 'sun' : 'moon'" /></HlButton></header>
         <div v-if="step === 'level'" class="setup">
             <h1 class="hl-display">选择你的学历身份</h1><p>为你匹配对应级别的课程</p>
             <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="loadCounts" />
-            <div class="level-grid"><HlCard v-for="l in levels" :key="l.value" :line="l.value === 'UG' ? 'course' : 'rental'" variant="tile" filled interactive class="level-card">
+            <div class="level-grid"><HlCard v-for="l in levels" :key="l.value" :line="l.value === 'UG' ? 'course' : 'rental'" interactive class="level-card">
                 <button @click="choose(l.value)"><small class="hl-mono">{{ l.english }} · {{ l.range }}</small><strong class="hl-display">{{ l.label }}</strong>
                     <span><HlCounter :value="counts[l.value]" /> 门课 →</span></button></HlCard></div>
             <small>身份仅用于课程匹配，不会限制你的投票权限</small>
@@ -200,36 +198,35 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keyboard))
             <p v-if="error" role="alert">{{ error }} <HlButton size="sm" @click="choose(level)">刷新学科</HlButton></p>
             <HlSkeleton v-if="loadingSubjects" height="5rem" />
             <div class="subjects"><button :disabled="busy" @click="start('')"><HlChip line="course" active interactive>全部学科 · {{ counts[level] }}</HlChip></button>
-                <button v-for="s in subjects" :key="s.subject" :disabled="busy" @click="start(s.subject)"><HlChip line="course" :tilt-seed="s.subject" interactive>{{ s.subject }} · {{ s.total }}</HlChip></button></div>
+                <button v-for="s in subjects" :key="s.subject" :disabled="busy" @click="start(s.subject)"><HlChip line="course" interactive>{{ s.subject }} · {{ s.total }}</HlChip></button></div>
         </div>
         <div v-else class="arena" :class="{ finished: !current && !more && !busy }">
             <div class="play">
                 <div v-if="current" class="progress-line"><span>{{ level === 'UG' ? '本科' : '研究生' }} · {{ subject || '全部学科' }}</span><span class="hl-mono">{{ index + 1 }} / {{ items.length }}{{ more ? '+' : '' }}</span></div>
-                <div v-if="current || busy" class="deck" :style="{ '--throw': flying }">
-                    <div class="back-card far" aria-hidden="true"></div><div class="back-card near" aria-hidden="true"></div>
+                <div v-if="current || busy" class="deck">
                     <Transition name="deal">
                         <article v-if="current" :key="current.id" class="face" :class="{ dragging }"
-                            :style="{ transform: prefersReducedMotion ? undefined : 'translateX(' + dx + 'px) rotate(' + dx / 18 + 'deg)' }"
+                            :style="{ transform: prefersReducedMotion ? undefined : 'translateX(' + dx + 'px)' }"
                             @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" @lostpointercapture="cancel">
                             <div class="card-top"><span class="hl-mono">{{ current.code }}</span><HlIcon name="book" /></div>
                             <h2 class="hl-display">{{ current.name }}</h2><p v-if="current.subtitle" class="subtitle">{{ current.subtitle }}</p>
-                            <div class="stats"><HlChip line="course" variant="soft">{{ current.credits }} 学分</HlChip><span v-if="current.rating">★ {{ Number(current.rating).toFixed(1) }}</span></div>
+                            <div class="stats"><HlChip line="course" variant="soft">{{ current.credits }} 学分</HlChip><span class="rating" v-if="current.rating">★ {{ Number(current.rating).toFixed(1) }}</span></div>
                             <div v-for="m in metrics" :key="m.label" class="meter"><small>{{ m.label }} · {{ m.score.toFixed(1) }} / 5</small>
                                 <div><i :style="{ width: m.score * 20 + '%' }" /></div></div>
                             <div v-if="dossier?.voteNotes?.length" class="notes">
                                 <blockquote v-for="(note, n) in dossier.voteNotes" :key="n"><HlStars v-if="note.rating" :model-value="note.rating" /><p>{{ note.content }}</p><cite>{{ note.authorName }}</cite></blockquote>
                             </div>
                             <div class="tally"><div><span>{{ current.dislikeCount }} 人劝退</span><span>{{ current.recommendCount }} 人推荐</span></div>
-                                <div class="ratio"><i :style="{ width: (current.recommendCount + current.dislikeCount ? fraction(current) * 100 : 50) + '%' }" /></div></div>
-                            <span v-if="Math.abs(dx) > 24" class="vote-stamp" :class="{ yes: dx > 0 }">{{ dx > 0 ? '✓ 推荐' : '✗ 劝退' }}</span>
+                                <div class="ratio"><i :style="{ width: (fraction(current) * 100) + '%' }" /></div></div>
+                            <span v-if="Math.abs(dx) > 24" class="direction">{{ dx > 0 ? '推荐' : '劝退' }}</span>
                         </article>
                     </Transition>
                 </div>
                 <div v-if="current" class="console">
-                    <HlChip :key="voted" variant="sun" class="combo hl-mono" :class="{ 'hl-anim-ding': voted }">连投 ×{{ voted }}</HlChip>
+                    <span class="combo hl-numeric">连击 ×{{ voted }}</span>
                     <div class="vote-buttons">
-                        <HlButton variant="line" data-line="life" class="reject" aria-label="劝退" :disabled="busy || savingBookmark" @click="vote(false)">✗</HlButton>
-                        <HlButton variant="line" data-line="qa" class="recommend" aria-label="推荐" :disabled="busy || savingBookmark" @click="vote(true)">✓</HlButton></div>
+                        <HlButton variant="secondary" aria-label="劝退" :disabled="busy || savingBookmark" @click="vote(false)">劝退</HlButton>
+                        <HlButton variant="primary" aria-label="推荐" :disabled="busy || savingBookmark" @click="vote(true)">推荐</HlButton></div>
                     <div class="tools"><HlButton size="sm" :aria-pressed="!!current.bookmarked" :disabled="busy || savingBookmark" @click="bookmark">{{ current.bookmarked ? '已收藏' : '收藏课程' }}</HlButton>
                         <HlButton size="sm" :disabled="busy || savingBookmark" @click="vote(null)">跳过</HlButton>
                         <HlButton size="sm" :disabled="busy" @click="sharing = false; opinion = true">{{ rating ? '已打分 ' + rating + ' 星' : '打分' }}</HlButton>
@@ -239,7 +236,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keyboard))
                 <p v-else-if="busy" role="status">正在加载…</p>
                 <HlState v-else-if="more" kind="error" :description="error || '请重试加载下一组课程'" action-label="重试加载" @action="nextPage" />
                 <HlCard v-else variant="tile" class="summary"><HlIcon name="check" /><h1 class="hl-display">本轮投票完成</h1>
-                    <HlChip variant="sun">连投 ×{{ voted }}</HlChip><p>你为 {{ voted }} 门课程提供了建议</p>
+                    <span class="combo">连击 ×{{ voted }}</span><p>你为 {{ voted }} 门课程提供了建议</p>
                     <HlButton @click="step = 'level'">重新选择课程</HlButton></HlCard>
             </div>
             <HlCard variant="tile" class="leaderboard"><h2 class="hl-display">好评率排行</h2>
@@ -260,12 +257,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keyboard))
     </section>
 </template>
 <style scoped>
-.arcade { min-height: 100dvh; overflow-x: clip; padding: var(--hl-space-4); color: var(--hl-ink); background: radial-gradient(ellipse at 50% 20%, var(--hl-course-soft), transparent 65%), radial-gradient(var(--hl-dot) 1px, transparent 1px) 0 0 / var(--hl-space-5) var(--hl-space-5), var(--hl-canvas); }
-.arcade-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--hl-space-2); max-width: 64rem; margin: 0 auto var(--hl-space-5); }
-.arcade-bar a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
-.arcade-bar strong { font-size: var(--hl-text-lg); overflow-wrap: anywhere; }
+.pk-page { min-height: 100dvh; overflow-x: clip; padding: var(--hl-space-4); color: var(--hl-ink); background: var(--hl-canvas); text-align: left; }
+.pk-page-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--hl-space-2); max-width: 64rem; margin: 0 auto var(--hl-space-5); }
+.pk-page-bar a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500; color: var(--hl-ink-2); }
+.pk-page-bar strong { font-size: var(--hl-text-lg); overflow-wrap: anywhere; }
 .setup, .play, .console, .help, .summary { display: grid; gap: var(--hl-space-3); min-width: 0; }
 .setup { max-width: 48rem; margin: var(--hl-space-8) auto; }
+.setup h1, .summary h1 { font-size: 24px; }
+.setup p, .setup small { color: var(--hl-ink-2); }
 .setup > button { justify-self: start; }
 .setup h1, .setup p, .summary h1, .summary p, .help p { margin: 0; }
 .level-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--hl-space-4); }
@@ -278,51 +277,58 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keyboard))
 .arena { display: grid; max-width: 58rem; margin: var(--hl-space-6) auto; gap: var(--hl-space-6); align-items: start; }
 .play { max-width: 32rem; width: 100%; margin: auto; }
 .progress-line, .card-top, .tally > div:first-child { display: flex; justify-content: space-between; gap: var(--hl-space-2); font-size: var(--hl-text-sm); }
-.deck { position: relative; margin: var(--hl-space-3) var(--hl-space-6) var(--hl-space-2) var(--hl-space-2); isolation: isolate; }
-.back-card, .face { border-radius: var(--hl-radius-card); border: var(--hl-border-w) solid var(--hl-course-fill); }
-.back-card { position: absolute; inset: var(--hl-space-1) 0; transform-origin: center bottom; pointer-events: none; }
-.far { transform: translateX(var(--hl-space-3)) rotate(6deg) scale(.93); background: var(--hl-qa-soft); border-color: var(--hl-qa-text); opacity: .55; }
-.near { transform: translateX(var(--hl-space-2)) rotate(3deg) scale(.97); background: var(--hl-life-soft); border-color: var(--hl-life-fill); opacity: .8; }
-.face { position: relative; display: flex; flex-direction: column; gap: var(--hl-space-3); min-height: 18rem; padding: var(--hl-space-5); overflow-wrap: anywhere; touch-action: pan-y; user-select: none; cursor: grab; background: linear-gradient(135deg, var(--hl-surface-raised) 55%, var(--hl-course-soft)), var(--hl-surface); box-shadow: 0 0 var(--hl-space-4) var(--hl-course-soft), var(--hl-shadow-pop-sm); transition: transform var(--hl-dur-state) var(--hl-ease-out); }
+.deck { position: relative; min-width: 0; }
+.face {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 288px;
+    padding: 24px;
+    overflow-wrap: anywhere;
+    touch-action: pan-y;
+    user-select: none;
+    cursor: grab;
+    background: var(--hl-surface);
+    border: var(--hl-card-border);
+    border-radius: var(--hl-radius-tile);
+    box-shadow: var(--hl-shadow-float);
+    transition: transform var(--hl-dur-state) var(--hl-ease-out);
+}
 .face.dragging { transition: none; cursor: grabbing; }
-.card-top { align-items: center; color: var(--hl-course-text); font-weight: 900; font-size: var(--hl-text-xl); }
+.card-top { align-items: center; color: var(--hl-ink-2); font-weight: 600; font-size: 15px; }
 .face h2, .face p, .notes blockquote { margin: 0; }
-.face h2 { font-size: var(--hl-text-2xl); }
+.face h2 { font-size: 24px; line-height: 1.4; }
 .subtitle, .progress-line, .tally, .meter small, .notes cite { color: var(--hl-ink-2); }
-.stats { justify-content: flex-start; font-weight: 800; }
+.stats { justify-content: flex-start; font-weight: 500; }
+.rating { color: var(--hl-sun-text); }
 .notes { max-height: 7rem; overflow-y: auto; scrollbar-width: thin; }
-.notes blockquote { border-inline-start: var(--hl-border-w) solid var(--hl-course-fill); padding-inline-start: var(--hl-space-2); margin-bottom: var(--hl-space-2); }
+.notes blockquote { border-inline-start: var(--hl-card-border); padding-inline-start: var(--hl-space-2); margin-bottom: var(--hl-space-2); }
 .notes cite { font-size: var(--hl-text-xs); }
 .tally { margin-top: auto; padding-top: var(--hl-space-3); }
-.ratio, .meter > div { height: var(--hl-space-2); border-radius: var(--hl-radius-pill); overflow: hidden; background: var(--hl-life-fill); }
-.ratio i, .meter i { display: block; height: 100%; background: var(--hl-qa-fill); }
-.meter > div { background: var(--hl-surface-sunken); }
-.meter i { background: var(--hl-life-fill); }
-.meter + .meter i { background: var(--hl-job-fill); }
-.vote-stamp { position: absolute; right: var(--hl-space-3); bottom: var(--hl-space-6); transform: rotate(-9deg); border: var(--hl-border-w) solid currentColor; border-radius: var(--hl-radius-sm); padding: var(--hl-space-1) var(--hl-space-3); background: var(--hl-surface); color: var(--hl-life-text); font-size: var(--hl-text-xl); font-weight: 900; }
-.vote-stamp.yes { color: var(--hl-qa-text); }
+.ratio, .meter > div { height: 4px; margin-top: 6px; border-radius: 4px; overflow: hidden; background: var(--hl-surface-sunken); }
+.ratio i, .meter i { display: block; height: 100%; background: var(--hl-accent); }
+.ratio i { margin-left: auto; }
+.direction { position: absolute; top: 16px; right: 16px; padding: 4px 12px; background: var(--hl-accent-soft); color: var(--hl-accent-text); border-radius: var(--hl-radius-sm); }
 .console, .summary { justify-items: center; text-align: center; }
-.combo { box-shadow: var(--hl-shadow-pop-sm); }
-.vote-buttons { gap: var(--hl-space-5); }
-.vote-buttons button { width: var(--hl-tabbar-height); height: var(--hl-tabbar-height); padding: 0; font-size: var(--hl-text-3xl); border-radius: var(--hl-radius-pill); }
+.combo { font-size: 13px; color: var(--hl-ink-3); }
+.vote-buttons { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 12px; }
 .leaderboard { min-width: 0; }
 .leaderboard h2 { margin: 0 0 var(--hl-space-2); font-size: var(--hl-text-lg); }
 .leaderboard ol { list-style: none; margin: 0; padding: 0; max-height: 56dvh; overflow: auto; }
 .leaderboard a { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--hl-space-3); padding: var(--hl-space-2); min-height: 44px; border-bottom: var(--hl-card-border); }
-.leaderboard b { color: var(--hl-course-text); }
-.hl-flip-move, .hl-flip-enter-active { transition: transform var(--hl-dur-space) var(--hl-ease-out), opacity var(--hl-dur-space); }
-.hl-flip-enter-from { opacity: 0; transform: translateY(var(--hl-space-2)); }
-.deal-leave-active { position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: cast var(--hl-dur-space) var(--hl-ease-out) forwards; }
-@keyframes cast { to { transform: translateX(calc(var(--throw) * 85%)) rotate(calc(var(--throw) * 16deg)); opacity: 0; } }
+.leaderboard b, .leaderboard strong { font-weight: 600; }
+.leaderboard b { color: var(--hl-accent-text); }
+.deal-enter-active { transition: opacity var(--hl-dur-state); }
+.deal-enter-from { opacity: 0; }
 .setup [role="alert"] { color: var(--hl-danger-text); }
 @media (min-width: 1024px) { .arena { grid-template-columns: minmax(0, 1fr) 320px; } }
 @media (max-width: 1023.98px) {
     .arena:not(.finished) .leaderboard ol { display: flex; gap: var(--hl-space-2); overflow-x: auto; scrollbar-width: none; }
     .arena:not(.finished) .leaderboard a { white-space: nowrap; }
 }
-@media (max-width: 639px) { .level-grid { grid-template-columns: 1fr; } .arcade { padding: var(--hl-space-3); } .arcade-bar strong { font-size: var(--hl-text-md); } }
+@media (max-width: 639px) { .level-grid { grid-template-columns: 1fr; } .pk-page { padding: var(--hl-space-3); } .pk-page-bar strong { font-size: var(--hl-text-md); } }
 @media (prefers-reduced-motion: reduce) {
-    .face, .deal-leave-active, .hl-flip-move, .hl-flip-enter-active { animation: none; transition: none; }
-    .hl-flip-enter-from { transform: none; }
+    .face, .deal-enter-active { transition: none; }
 }
 </style>

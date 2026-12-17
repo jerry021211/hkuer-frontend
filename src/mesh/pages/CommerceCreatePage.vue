@@ -203,7 +203,7 @@ async function submit() {
 <template>
     <section class="compose" :data-line="mode">
         <CreateTabs v-if="!initial" :kind="mode" />
-        <HlCard :line="mode" variant="tile" filled class="heading">
+        <HlCard :line="mode" class="heading">
             <HlButton size="sm" @click="router.back()">← 返回</HlButton>
             <h1 class="hl-display">{{ initial ? (market ? '编辑商品' : '编辑租房信息') : market ? '发布二手' : '发布租房信息' }}</h1>
             <p v-if="initial">修改保存后会重新审核，审核期间内容暂不公开，已有互动会保留。</p>
@@ -318,7 +318,8 @@ async function submit() {
             </details>
             <div class="submit">
                 <p v-if="error" role="alert">{{ error }}</p>
-                <HlButton v-if="!batch || items.length" type="submit" variant="primary" block :loading="busy" :disabled="uploading || (batch && savedCount === items.length)">
+                <HlButton :disabled="busy" @click="router.back()">取消</HlButton>
+                <HlButton v-if="!batch || items.length" type="submit" variant="primary" :loading="busy" :disabled="uploading || (batch && savedCount === items.length)">
                     {{ initial ? '保存修改' : market ? (savedCount === items.length ? '全部已保存' : items.some(item => ['failed','uncertain'].includes(item.state)) ? '重试未完成商品' : '一键发布全部') : '发布' }}
                 </HlButton>
             </div>
@@ -327,16 +328,16 @@ async function submit() {
 </template>
 <style scoped>
 .compose, .layout, .fields, .field-card, .submit, fieldset { display: grid; min-width: 0; gap: var(--hl-space-4); align-content: start; }
-.compose { overflow-wrap: anywhere; }
-.heading h1 { font-size: var(--hl-text-3xl); margin: var(--hl-space-3) 0 0; }
-.heading p, .field-card p, .submit p { margin: var(--hl-space-2) 0 0; }
+.compose { max-width: 760px; margin: auto; text-align: left; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.heading h1 { font-size: 20px; margin: var(--hl-space-3) 0 0; }
+.heading p, .field-card p, .submit p { font-size: 14px; color: var(--hl-ink-2); margin: var(--hl-space-2) 0 0; }
 fieldset { border: 0; padding: 0; margin: 0; }
 fieldset:disabled { opacity: .75; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--hl-space-3); }
 .uploads { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr)); gap: var(--hl-space-2); }
 .thumb, .upload { position: relative; }
 .thumb button { position: absolute; inset: var(--hl-space-1) var(--hl-space-1) auto auto; }
-.upload { display: grid; justify-items: center; align-content: center; min-height: 6rem; gap: var(--hl-space-1); padding: var(--hl-space-2); background: var(--hl-line-soft); color: var(--hl-line-text); border: var(--hl-sticker-border); border-style: dashed; border-radius: var(--hl-radius-md); cursor: pointer; }
+.upload { display: grid; justify-items: center; align-content: center; min-height: 6rem; gap: var(--hl-space-1); padding: var(--hl-space-2); background: var(--hl-surface-sunken); color: var(--hl-ink-2); border: 1px dashed var(--hl-control-border); border-radius: var(--hl-radius-md); cursor: pointer; }
 .upload:focus-within { box-shadow: var(--hl-focus-ring); }
 .item-head, .chips { display: flex; flex-wrap: wrap; gap: var(--hl-space-2); align-items: center; }
 .item-head .hl-image { width: var(--hl-dock-height); }
@@ -344,15 +345,13 @@ fieldset:disabled { opacity: .75; }
 .chips .hl-chip { white-space: normal; }
 .tag-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hl-space-2); }
 .live-preview { min-width: 0; align-self: start; }
-.live-preview summary { font-weight: 800; padding-block: var(--hl-space-3); cursor: pointer; min-height: 44px; }
+.live-preview summary { font-weight: 500; padding-block: var(--hl-space-3); cursor: pointer; min-height: 44px; }
 .compose [role="alert"] { color: var(--hl-danger-text); }
-@media (min-width: 1024px) {
-    .layout { grid-template-columns: minmax(0, 1fr) 340px; }
-    .live-preview { position: sticky; top: calc(var(--hl-dock-height) + var(--hl-space-4)); }
-    .submit { grid-column: 1; }
-}
+.live-preview .product { max-width: 300px; height: auto; }
+.submit { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; border-top: var(--hl-card-border); padding-top: 16px; }
+.submit p { width: 100%; }
 @media (max-width: 1023.98px) {
-    .chips button, .field-card .hl-checkbox, .fields :deep(.hl-segmented__item) { min-height: 44px; }
+    .chips button, .field-card .hl-checkbox { min-height: 44px; }
     .thumb button { min-width: 44px; }
 }
 @media (max-width: 639px) { .pair { grid-template-columns: minmax(0, 1fr); } }

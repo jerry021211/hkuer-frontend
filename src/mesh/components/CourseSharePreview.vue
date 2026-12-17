@@ -64,28 +64,26 @@ async function generate() {
         }
         ctx.fillStyle = token('canvas')
         ctx.fillRect(0, 0, 800, 1200)
-        box(24, 20, 752, 1158, 30, token('surface'))
-        box(24, 20, 752, 100, 30, token('course-fill'))
-        ctx.drawImage(logo, 44, 42, 58, 58)
-        label('HKUmesh', 126, 84, 'bold 46px sans-serif', token('course-on-fill'))
-        box(680, 42, 76, 42, 10, token('qa-fill'))
-        label(c.level === 'UG' ? '本科' : '硕士', 692, 71, 'bold 23px sans-serif', token('qa-on-fill'))
-        label(c.code, 50, 182, 'bold 42px monospace', token('course-text'))
-        ctx.font = 'bold 52px sans-serif'
+        box(24, 20, 752, 1158, 16, token('surface'))
+        ctx.drawImage(logo, 50, 44, 52, 52)
+        label('HKUmesh', 118, 82, '600 38px sans-serif')
+        label(c.level === 'UG' ? '本科' : '硕士', 686, 78, '24px sans-serif', token('ink-2'))
+        box(50, 116, 700, 1, 0, token('stroke'))
+        label(c.code, 50, 182, '600 36px monospace', token('accent-text'))
+        ctx.font = '600 48px sans-serif'
         ctx.fillStyle = token('ink')
         wrap(c.name, 50, 250, 690, 64, 3)
         const count = c.recommendCount + c.dislikeCount
-        const rate = count ? Math.round(c.recommendCount / count * 100) : 50
-        label(rate + '% 好评', 50, 465, 'bold 30px sans-serif')
-        box(50, 480, 700, 18, 9, token('life-fill'))
-        if (rate) box(50, 480, 700 * rate / 100, 18, 9, token('qa-fill'))
+        const rate = count ? Math.round(c.recommendCount / count * 100) : 0
+        label(count ? rate + '% 好评' : '暂无投票', 50, 465, '600 30px sans-serif')
+        box(50, 480, 700, 8, 4, token('surface-sunken'))
+        if (rate) box(50, 480, 700 * rate / 100, 8, 4, token('accent'))
         label(c.recommendCount + ' 人推荐', 50, 525, '24px sans-serif')
         ctx.textAlign = 'right'
         label(c.dislikeCount + ' 人不推荐', 750, 525, '24px sans-serif')
         ctx.textAlign = 'left'
         if (props.rating) {
-            box(50, 545, 220, 52, 12, token('sun'))
-            label('★'.repeat(props.rating) + '☆'.repeat(5 - props.rating), 62, 584, '36px sans-serif', token('on-sun'))
+            label('★'.repeat(props.rating) + '☆'.repeat(5 - props.rating), 62, 584, '36px sans-serif', token('sun'))
         }
         if (props.comment) {
             box(50, 615, 700, 190, 16, token('canvas'))
@@ -93,9 +91,9 @@ async function generate() {
             ctx.font = '26px sans-serif'
             wrap('“' + props.comment + '”', 76, 657, 648, 38, 4)
         }
-        label(c.subject, 50, 875, 'bold 34px sans-serif', token('course-text'))
-        label('来 HKUmesh', 50, 940, 'bold 42px sans-serif')
-        label('给港大课程打分吧！', 50, 997, 'bold 42px sans-serif')
+        label(c.subject, 50, 875, '600 34px sans-serif', token('ink-2'))
+        label('来 HKUmesh', 50, 940, '600 42px sans-serif')
+        label('查看课程评价', 50, 997, '600 42px sans-serif')
         label(location.host, 50, 1043, '26px sans-serif')
         box(50, 1100, 520, 2, 1, token('stroke'))
         label(meshUser.value?.nickname || '社区同学', 50, 1145, '24px sans-serif')
@@ -121,6 +119,6 @@ watch([() => props.open, currentTheme, () => props.course.id, () => props.rating
     </HlSheet>
 </template>
 <style scoped>
-.poster { display: block; width: 100%; border: var(--hl-sticker-border); border-radius: var(--hl-radius-md); }
-.download { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--hl-space-4); background: var(--hl-primary-bg); color: var(--hl-on-primary); border: var(--hl-sticker-border); border-radius: var(--hl-radius-pill); font-weight: 800; }
+.poster { display: block; width: 100%; border: var(--hl-card-border); border-radius: var(--hl-radius-md); }
+.download { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--hl-space-4); background: var(--hl-primary-bg); color: var(--hl-on-primary); border: var(--hl-card-border); border-radius: var(--hl-radius-md); font-weight: 500; }
 </style>

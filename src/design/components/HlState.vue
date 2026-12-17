@@ -19,8 +19,8 @@ const emit = defineEmits<{
 }>()
 
 const defaults: Record<string, { icon: string; title: string; desc: string }> = {
-    empty: { icon: 'tram', title: '这一站还没有内容', desc: '成为第一个发车的 HKUer 吧' },
-    error: { icon: 'zap', title: '信号短暂中断', desc: '请检查网络后重试一次' },
+    empty: { icon: 'empty', title: '暂无内容', desc: '还没有人发布相关内容' },
+    error: { icon: 'zap', title: '加载失败', desc: '请检查网络后重试' },
     offline: { icon: 'zap', title: '当前处于离线状态', desc: '恢复网络连接后即可同步最新动态' },
     gated: { icon: 'shield', title: '登录后解锁完整互动', desc: '支持发帖、选课评价、私信与同问' }
 }
@@ -29,7 +29,7 @@ const defaults: Record<string, { icon: string; title: string; desc: string }> = 
 <template>
     <div class="hl-state">
         <div class="hl-state__badge">
-            <HlIcon :name="defaults[props.kind]?.icon || 'tram'" :size="26" />
+            <HlIcon :name="defaults[props.kind].icon" :size="24" />
         </div>
         <h3 class="hl-state__title">{{ props.title || defaults[props.kind]?.title }}</h3>
         <p class="hl-state__desc">{{ props.description || defaults[props.kind]?.desc }}</p>
@@ -49,28 +49,19 @@ const defaults: Record<string, { icon: string; title: string; desc: string }> = 
     text-align: center;
     gap: 10px;
     padding: 36px 20px;
-    border-radius: var(--hl-radius-tile);
-    border: 1.5px dashed var(--hl-control-border);
+    border-radius: var(--hl-radius-card);
+    border: var(--hl-card-border);
     background: var(--hl-surface);
 }
 
 .hl-state__badge {
-    width: 56px;
-    height: 56px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 18px;
-    border: var(--hl-sticker-border);
-    background: var(--hl-line-soft);
-    color: var(--hl-ink);
-    box-shadow: var(--hl-shadow-pop-sm);
+    color: var(--hl-ink-3);
 }
 
 .hl-state__title {
-    margin: 4px 0 0;
+    margin: 0;
     font-size: var(--hl-text-lg);
-    font-weight: 900;
+    font-weight: 600;
     color: var(--hl-ink);
 }
 

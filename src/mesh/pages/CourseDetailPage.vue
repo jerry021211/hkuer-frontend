@@ -144,27 +144,27 @@ async function uploadMaterial(e: Event) {
         <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="load" />
         <HlSkeleton v-else-if="!course" height="12rem" />
         <template v-else>
-            <HlCard line="course" variant="tile" filled class="mast">
+            <HlCard line="course" class="mast">
                 <div class="row"><HlChip class="hl-mono">{{ course.code }}</HlChip><HlChip variant="minibus" line="course">{{ course.subject }}</HlChip><span>{{ course.credits }} 学分</span></div>
                 <h1 class="hl-display">{{ course.name }}</h1><p>{{ course.subtitle }}</p>
                 <div class="row"><HlButton @click="action('join', !course.participating)"><HlIcon name="plus" />{{ course.participating ? '已参与' : '参与课程' }}</HlButton>
-                    <HlButton variant="sun" @click="requireSession() && (showReview = true)"><HlIcon name="edit" />写评价</HlButton></div>
-            </HlCard>
-            <HlCard line="course" variant="tile" class="grade">
-                <div class="score"><strong class="hl-display">{{ course.reviewCount ? Number(course.rating).toFixed(1) : '–' }}</strong>
-                    <HlStars :model-value="Number(course.rating) || 0" /><small>{{ course.reviewCount }} 条评价 · {{ course.participantCount }} 人参与</small></div>
-                <div class="histogram" aria-label="评分分布"><div v-for="d in distribution" :key="d.score" class="bin">
-                    <span>{{ d.score }} 星</span><span class="track"><i :style="{ width: (course.reviewCount ? Math.min(100, d.count * 100 / course.reviewCount) : 0) + '%' }" /></span><b class="hl-mono">{{ d.count }}</b></div></div>
-                <div class="exam-stickers"><HlChip v-for="[key, label] in exams" :key="key" variant="soft" line="course">
-                    {{ label }} · {{ key === 'openBook' ? '是' : '有' }} {{ course.reviews.filter(r => r[key] === true).length }} /
-                    {{ key === 'openBook' ? '否' : '无' }} {{ course.reviews.filter(r => r[key] === false).length }}</HlChip></div>
+                    <HlButton variant="primary" @click="requireSession() && (showReview = true)"><HlIcon name="edit" />写评价</HlButton></div>
+                <div class="grade">
+                    <div class="score"><strong class="hl-display">{{ course.reviewCount ? Number(course.rating).toFixed(1) : '–' }}</strong>
+                        <HlStars :model-value="Number(course.rating) || 0" /><small>{{ course.reviewCount }} 条评价 · {{ course.participantCount }} 人参与</small></div>
+                    <div class="histogram" aria-label="评分分布"><div v-for="d in distribution" :key="d.score" class="bin">
+                        <span>{{ d.score }} 星</span><span class="track"><i :style="{ width: (course.reviewCount ? Math.min(100, d.count * 100 / course.reviewCount) : 0) + '%' }" /></span><b class="hl-mono">{{ d.count }}</b></div></div>
+                    <div class="exams"><HlChip v-for="[key, label] in exams" :key="key" variant="soft" line="course">
+                        {{ label }} · {{ key === 'openBook' ? '是' : '有' }} {{ course.reviews.filter(r => r[key] === true).length }} /
+                        {{ key === 'openBook' ? '否' : '无' }} {{ course.reviews.filter(r => r[key] === false).length }}</HlChip></div>
+                </div>
             </HlCard>
             <HlSegmented :model-value="tab" :options="tabs" aria-label="课程档案" @update:model-value="changeTab" />
             <HlCard v-if="tab === 'reviews'" class="section">
                 <header><h2>修课评价 <small>{{ course.reviews.length }}</small></h2>
                     <HlButton size="sm" variant="primary" @click="requireSession() && (showReview = true)">写评价</HlButton></header>
                 <HlState v-if="!course.reviews.length" title="暂无评价" description="分享你的修课体验，帮助同学选课" action-label="写第一篇评价" @action="requireSession() && (showReview = true)" />
-                <HlCard v-for="r in course.reviews" :key="r.id" variant="bubble">
+                <HlCard v-for="r in course.reviews" :key="r.id" class="review">
                     <header><strong>{{ r.authorName }}</strong><small>{{ r.semester }}</small></header><HlStars :model-value="r.overall" />
                     <p class="body-copy">{{ r.content }}</p><ReportAction :id="r.id" type="COURSE_REVIEW" />
                 </HlCard>
@@ -184,7 +184,7 @@ async function uploadMaterial(e: Event) {
                 <header><h2>组队区 <small>{{ course.groups.length }}</small></h2>
                     <HlButton v-if="course.participating" size="sm" variant="primary" @click="requireSession() && (showGroup = true)">创建队伍</HlButton>
                     <small v-else>参与课程后才能组队</small></header>
-                <p v-if="!course.groups.length">暂无队伍，快来创建吧！</p>
+                <p v-if="!course.groups.length">暂无队伍</p>
                 <HlCard v-for="g in course.groups" :key="g.id">
                     <header><strong>{{ g.name }}</strong><small>{{ g.memberCount }} / {{ g.capacity }} 人</small></header>
                     <p class="body-copy">{{ g.description }}</p>
@@ -231,32 +231,38 @@ async function uploadMaterial(e: Event) {
     </section>
 </template>
 <style scoped>
-.dossier, .mast, .grade, .section, .entry, .histogram, .score, .exam-stickers { display: grid; min-width: 0; gap: var(--hl-space-3); }
-.dossier { gap: var(--hl-space-4); overflow-wrap: anywhere; }
-.back, .ask { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+.dossier, .mast, .grade, .section, .entry, .histogram, .score, .exams { display: grid; min-width: 0; gap: var(--hl-space-3); }
+.dossier { max-width: 780px; margin: auto; text-align: left; grid-template-columns: minmax(0, 1fr); gap: var(--hl-space-4); overflow-wrap: anywhere; }
+.back, .ask { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500; }
 .dossier > .hl-segmented, .back { justify-self: start; }
 .row, .section header, .file-row, .entry footer, .dimension { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hl-space-2); }
 .section header, .dimension { justify-content: space-between; }
 .entry footer { justify-content: flex-end; }
 .dossier h1, .dossier h2, .mast p, .section > p { margin: 0; }
-.mast h1 { font-size: var(--hl-text-3xl); }
+.mast h1 { font-size: 24px; line-height: 1.4; font-weight: 600; }
+.mast p { font-size: 16px; color: var(--hl-ink-2); }
+.mast p:empty { display: none; }
+.grade { border-top: var(--hl-card-border); padding-top: 16px; }
+.section > .hl-card { border: 0; border-top: var(--hl-card-border); border-radius: 0; padding: 16px 0 0; }
+.section strong, .section h2, .bin b, .dimension strong { font-weight: 600; }
+.histogram { gap: 4px; }
 .section h2 { font-size: var(--hl-text-xl); }
 .grade { grid-template-columns: minmax(0,.9fr) minmax(0,1.5fr) minmax(0,1fr); align-items: center; gap: var(--hl-space-5); }
 .score { justify-items: start; gap: var(--hl-space-1); }
 .score strong { font-size: var(--hl-text-4xl); }
 .dossier small { font-size: var(--hl-text-sm); color: var(--hl-ink-2); }
 .bin { display: grid; grid-template-columns: auto 1fr auto; gap: var(--hl-space-2); align-items: center; font-size: var(--hl-text-sm); }
-.track, .track i { display: block; height: var(--hl-space-2); border-radius: var(--hl-radius-pill); background: var(--hl-course-soft); }
-.track i { background: var(--hl-course-fill); }
-.exam-stickers { justify-items: start; }
-.body-copy { white-space: pre-wrap; }
+.track, .track i { display: block; height: 5px; border-radius: var(--hl-radius-pill); background: var(--hl-surface-sunken); }
+.track i { background: var(--hl-sun); }
+.exams { justify-items: start; }
+.body-copy { font-size: 16px; line-height: 1.75; white-space: pre-wrap; }
 .choices button { background: none; border: 0; padding: 0; cursor: pointer; }
 .file-row { padding: var(--hl-space-2); border-top: var(--hl-card-border); }
 .file-row a { flex: 1; }
-.ask { padding-inline: var(--hl-space-3); background: var(--hl-course-soft); border-radius: var(--hl-radius-pill); color: var(--hl-course-text); }
-.entry input[type=file] { width: 100%; padding: var(--hl-space-2); border: var(--hl-sticker-border); border-radius: var(--hl-radius-sm); }
+.ask { color: var(--hl-accent-text); }
+.entry input[type=file] { width: 100%; padding: var(--hl-space-2); border: var(--hl-card-border); border-radius: var(--hl-radius-sm); }
 @media (max-width: 1023.98px) {
-    .entry :deep(.hl-stars__btn), .entry :deep(.hl-segmented__item), .dossier :deep(.hl-segmented__item), .choices button { min-width: 44px; min-height: 44px; }
+    .entry :deep(.hl-stars__btn), .choices button { min-width: 44px; min-height: 44px; }
 }
-@media (max-width: 639px) { .grade { grid-template-columns: minmax(0,1fr); } .exam-stickers { display: flex; flex-wrap: wrap; } }
+@media (max-width: 740px) { .grade { grid-template-columns: minmax(0,1fr); } .exams { display: flex; flex-wrap: wrap; } }
 </style>

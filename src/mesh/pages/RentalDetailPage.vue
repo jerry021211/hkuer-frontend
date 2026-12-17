@@ -13,7 +13,7 @@ import { rentalLabel, rentalPrice } from '../components/ListingCard.vue'
 
 const route = useRoute(), router = useRouter()
 const post = ref<MeshPost>(), matches = ref<MeshPost[]>([]), error = ref(''), matchError = ref('')
-const busy = ref(false), matching = ref(false), zoom = ref(false), ding = ref(false)
+const busy = ref(false), matching = ref(false), zoom = ref(false)
 const listing = computed(() => post.value?.rentalType === 'listing')
 const statuses = [{ value: 'active', label: '进行中' }, { value: 'closed', label: '已结束' }]
 let sequence = 0, matchSequence = 0
@@ -71,7 +71,6 @@ async function favorite() {
     p.favorited = !previous
     p.favoriteCount = Math.max(0, count + (previous ? -1 : 1))
     busy.value = true
-    ding.value = true
     try { await contentApi.favorite(p.id, p.favorited) }
     catch (e) { p.favorited = previous; p.favoriteCount = count; toast.error((e as Error).message) }
     finally { busy.value = false }
@@ -84,16 +83,14 @@ async function favorite() {
         <HlSkeleton v-else-if="!post" height="12rem" />
         <div v-else class="canvas">
             <div class="story">
-                <HlCard line="rental" variant="tile" :filled="!listing" class="summary">
+                <HlCard line="rental" variant="tile" class="summary">
                     <ImageViewer v-if="listing && post.images?.length" v-model:open="zoom" gallery :images="post.images" :title="post.title" />
                     <header><HlChip line="rental" variant="minibus">{{ rentalLabel(post.rentalType) }}</HlChip>
-                        <span v-if="post.listingStatus === 'closed'"><HlChip variant="sun">已结束</HlChip></span></header>
+                        <span v-if="post.status === 2 || post.listingStatus === 'closed'" class="sale">已下架</span></header>
                     <h1 class="hl-display">{{ post.title }}</h1>
-                    <strong class="amount hl-mono">{{ rentalPrice(post) }}</strong>
-                    <div class="row">
-                        <HlChip v-for="(label, i) in [post.region, ...(post.roomTypes || []), post.leaseTerm, post.moveIn && '入住 ' + post.moveIn,
-                            post.gender === 'female' ? '女生' : post.gender === 'male' ? '男生' : post.gender].filter(Boolean)" :key="i">{{ label }}</HlChip>
-                    </div>
+                    <strong class="amount hl-numeric">{{ rentalPrice(post) }}</strong>
+                    <div class="metadata">{{ [post.region, ...(post.roomTypes || []), post.leaseTerm, post.moveIn && '入住 ' + post.moveIn,
+                            post.gender === 'female' ? '女生' : post.gender === 'male' ? '男生' : post.gender].filter(Boolean).join(' · ') }}</div>
                 </HlCard>
                 <HlCard class="description">
                     <h2>{{ listing ? '详细介绍' : post.rentalType === 'wanted' ? '需求描述' : '个人简介' }}</h2>
@@ -103,14 +100,14 @@ async function favorite() {
                 </HlCard>
             </div>
             <aside>
-                <HlCard v-if="post.matchScore != null" line="rental" variant="keycard"><h2>匹配度</h2><MatchMeter :score="post.matchScore" :reasons="post.matchReasons" /></HlCard>
+                <HlCard v-if="post.matchScore != null" line="rental"><h2>匹配度</h2><MatchMeter :score="post.matchScore" :reasons="post.matchReasons" /></HlCard>
                 <HlCard line="rental" variant="tile" class="publisher">
                     <div class="row"><HlAvatar :src="post.authorAvatar" :name="post.authorName" :size="40" />
                         <RouterLink v-if="post.authorId" :to="'/u/' + post.authorId"><strong>{{ post.authorName }}</strong></RouterLink><strong v-else>{{ post.authorName }}</strong></div>
-                    <HlButton v-if="!post.own" variant="line" :disabled="busy || !post.authorId" @click="contact"><HlIcon name="chat" />{{ listing ? '私聊房东' : '私聊' }}</HlButton>
+                    <HlButton v-if="!post.own" variant="primary" :disabled="busy || !post.authorId" @click="contact"><HlIcon name="chat" />联系发布者</HlButton>
                     <HlField v-else label="信息状态" for-id="listing-status"><HlSelect id="listing-status" :model-value="post.listingStatus || 'active'" :options="statuses" :disabled="busy" @update:model-value="status" /></HlField>
-                    <HlButton :variant="post.favorited ? 'sun' : 'secondary'" :aria-pressed="!!post.favorited" :disabled="busy"
-                        :class="{ 'hl-anim-ding': ding }" @animationend="ding = false" @click="favorite"><HlIcon name="bookmark" />{{ post.favorited ? '取消收藏' : '收藏' }} {{ post.favoriteCount || 0 }}</HlButton>
+                    <HlButton variant="secondary" :aria-pressed="!!post.favorited" :disabled="busy"
+                        @click="favorite"><HlIcon name="bookmark" />{{ post.favorited ? '取消收藏' : '收藏' }} {{ post.favoriteCount || 0 }}</HlButton>
                     <ContentManagement v-if="post.own" :id="post.id" :status="post.status" @changed="router.push('/rental')" />
                 </HlCard>
                 <HlCard class="safety"><strong><HlIcon name="shield" /> {{ listing ? '租房安全提示' : '找室友提示' }}</strong>
@@ -122,7 +119,7 @@ async function favorite() {
                 <HlSkeleton v-else-if="matching" height="5rem" />
                 <p v-else-if="!matches.length">暂无匹配的{{ listing ? '室友' : '房源' }}</p>
                 <RouterLink v-for="item in matches" :key="item.id" :to="rentalLink(item)">
-                    <HlCard line="rental" variant="keycard" interactive>
+                    <HlCard line="rental" interactive>
                         <HlChip line="rental" variant="minibus">{{ rentalLabel(item.rentalType) }}</HlChip>
                         <h3>{{ item.title }}</h3><small>{{ [item.region, rentalPrice(item)].filter(Boolean).join(' · ') }}</small>
                         <p>{{ plainText(item.content).slice(0, 120) }}</p><MatchMeter :score="item.matchScore" :reasons="item.matchReasons" />
@@ -134,22 +131,25 @@ async function favorite() {
 </template>
 <style scoped>
 .housing, .canvas, .story, aside, .publisher, .summary, .description, .matches { display: grid; min-width: 0; align-content: start; gap: var(--hl-space-4); }
-.housing { overflow-wrap: anywhere; }
-.back, .publisher a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; font-weight: 700; }
+.housing { max-width: 1044px; margin-inline: auto; text-align: left; overflow-wrap: anywhere; }
+.back, .publisher a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; font-weight: 500; }
 .summary header, .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hl-space-2); }
 .row:empty { display: none; }
 .row .hl-chip { white-space: normal; }
 .housing h1, .housing h2, .copy { margin: 0; }
-.housing h1 { font-size: var(--hl-text-3xl); }
+.housing h1 { font-size: 24px; line-height: 1.4; font-weight: 600; }
 .housing h2 { font-size: var(--hl-text-xl); }
 .housing h3 { margin: var(--hl-space-2) 0; font-size: var(--hl-text-lg); }
-.amount { width: fit-content; padding: 0 var(--hl-space-2); border-radius: var(--hl-radius-sm); background: var(--hl-surface); color: var(--hl-rental-text); font-size: var(--hl-text-xl); }
-.copy { white-space: pre-wrap; }
+.amount { font-size: 20px; font-weight: 600; }
+.metadata { font-size: 14px; color: var(--hl-ink-2); }
+.hl-btn[aria-pressed="true"] { background: var(--hl-accent-soft); color: var(--hl-accent-text); }
+.sale { padding: 3px 9px; background: var(--hl-surface-sunken); color: var(--hl-ink-2); border-radius: var(--hl-radius-pill); font-size: 13px; }
+.copy { font-size: 16px; line-height: 1.75; white-space: pre-wrap; }
 .housing small, .safety p { color: var(--hl-ink-2); font-size: var(--hl-text-sm); }
-.safety { background: var(--hl-rental-soft); }
+.housing h2, .housing h3, .housing strong { font-weight: 600; }
 .safety p { margin: var(--hl-space-2) 0 0; }
 @media (min-width: 1024px) {
-    .canvas { grid-template-columns: minmax(0, 1fr) 360px; }
+    .canvas { grid-template-columns: minmax(0, 1fr) 300px; }
     aside { grid-row: 1 / span 2; grid-column: 2; align-self: start; position: sticky; top: calc(var(--hl-dock-height) + var(--hl-space-4)); }
     .matches { grid-column: 1; }
 }

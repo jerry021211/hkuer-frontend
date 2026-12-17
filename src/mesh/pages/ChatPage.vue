@@ -126,7 +126,7 @@ function onEnter(event: KeyboardEvent) {
 
 <template>
     <section class="inbox" :class="{ active: !!id }">
-        <HlCard class="rail" variant="tile">
+        <HlCard class="rail">
             <h1 class="hl-display">收件箱</h1>
             <HlSegmented model-value="/chat" :options="inboxTabs" aria-label="收件箱" @update:model-value="router.push($event)" />
             <HlState v-if="!meshUser" kind="gated" title="登录后查看私信" action-label="登录" @action="authDialog='login'" />
@@ -152,7 +152,7 @@ function onEnter(event: KeyboardEvent) {
                     <HlTicket class="deal" :line="selected.contextKind==='rental'?'rental':'market'">
                         <img v-if="selected.contextImage" :src="selected.contextImage" alt="" />
                         <strong>{{ selected.contextTitle }}</strong>
-                        <b v-if="selected.contextPrice!=null" class="hl-mono">HK${{ selected.contextPrice }}</b><HlIcon name="chevronRight" />
+                        <b v-if="selected.contextPrice!=null" class="hl-numeric">HK${{ selected.contextPrice }}</b><HlIcon name="chevronRight" />
                     </HlTicket>
                 </RouterLink>
                 <div ref="scroll" class="messages" role="log" aria-label="聊天记录">
@@ -175,37 +175,52 @@ function onEnter(event: KeyboardEvent) {
     </section>
 </template>
 <style scoped>
-.inbox { display:grid; grid-template-columns:320px minmax(0,1fr); gap:var(--hl-space-4); align-items:start; }
-.rail,.thread,.prompt { min-width:0; padding:var(--hl-space-4); }
-.rail { max-height:76dvh; overflow:auto; }
-.rail h1 { margin:0 0 var(--hl-space-3); }
-.conversation,.thread-head,.thread-head a,.message,.compose,.deal :deep(.hl-ticket__body) { display:flex; align-items:center; gap:var(--hl-space-2); }
-.conversation { padding:var(--hl-space-3) var(--hl-space-1); border-bottom:var(--hl-card-border); }
-.conversation.selected { background:var(--hl-qa-soft); }
-.summary { display:grid; flex:1; min-width:0; }
-.summary > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.meta { display:grid; justify-items:end; gap:var(--hl-space-1); }
-time,.summary small { color:var(--hl-ink-3); font-size:var(--hl-text-xs); }
-.thread { display:flex; flex-direction:column; gap:var(--hl-space-2); height:clamp(420px,75dvh,850px); }
-.thread-head { font-weight:800; }
-.deal :deep(.hl-ticket__body) { background:var(--hl-line-soft); }
-.deal img { width:40px; height:40px; object-fit:cover; border-radius:var(--hl-radius-sm); }
-.deal strong { flex:1; min-width:0; overflow-wrap:anywhere; }
-.deal b { color:var(--hl-line-text); }
-.messages { flex:1; min-height:0; overflow:auto; background:var(--hl-surface-sunken); border-radius:var(--hl-radius-md); padding:var(--hl-space-3); }
-.message { align-items:flex-end; margin:var(--hl-space-2) 0; }
-.mine { justify-content:flex-end; }
-.bubble { max-width:80%; overflow-wrap:anywhere; border:var(--hl-border-subtle,var(--hl-card-border)); border-radius:var(--hl-radius-md); padding:var(--hl-space-2) var(--hl-space-3); background:var(--hl-surface); }
-.bubble p { margin:0; white-space:pre-wrap; }
-.mine .bubble { background:var(--hl-primary-bg); color:var(--hl-on-primary); }
-.bubble small { font-size:var(--hl-text-xs); }
-.compose { position:sticky; bottom:0; padding:var(--hl-space-2); border:var(--hl-card-border); border-radius:var(--hl-radius-card); background:var(--hl-surface); }
-.compose :deep(textarea) { flex:1; min-width:0; min-height:44px; resize:none; }
-.load-error { grid-column:1/-1; }
-@media(max-width:1023.98px) {
-    .inbox { grid-template-columns:minmax(0,1fr); }
-    .rail { max-height:none; }
-    .active .rail,.prompt { display:none; }
-    .thread { height:100dvh; border-radius:0; padding-bottom:max(var(--hl-space-2),env(safe-area-inset-bottom)); }
+.inbox {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    height: min(840px, calc(100dvh - 110px));
+    overflow: hidden;
+    text-align: left;
+    background: var(--hl-surface);
+    border: var(--hl-card-border);
+    border-radius: var(--hl-radius-card);
+}
+.rail, .thread, .prompt { min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; }
+.rail { overflow-y: auto; border-right: var(--hl-card-border); }
+.rail h1 { font-size: 20px; margin: 18px 16px 12px; }
+.rail .hl-segmented { margin: 0 16px 12px; }
+.prompt { display: grid; place-items: center; }
+.inbox .hl-state { border: 0; }
+.conversation, .thread-head, .thread-head a, .message, .compose, .deal :deep(.hl-ticket__body) { display: flex; align-items: center; gap: 10px; }
+.conversation { padding: 12px 16px; border-top: var(--hl-card-border); }
+.conversation:hover { background: var(--hl-surface-sunken); }
+.conversation.selected { background: var(--hl-accent-soft); }
+.summary { display: grid; flex: 1; min-width: 0; }
+.summary > *, .deal strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { display: grid; justify-items: end; gap: 4px; }
+time, .summary small, .bubble small { color: var(--hl-ink-3); font-size: 12px; }
+.thread { display: flex; flex-direction: column; }
+.thread-head { padding: 8px 16px; border-bottom: var(--hl-card-border); overflow-wrap: anywhere; }
+strong, b, .thread-head { font-weight: 600; }
+.deal { height: 56px; border: 0; border-bottom: var(--hl-card-border); border-radius: 0; font-size: 14px; }
+.deal :deep(.hl-ticket__body) { padding: 7px 16px; min-width: 0; }
+.deal img { width: 40px; height: 40px; object-fit: cover; border-radius: var(--hl-radius-sm); }
+.deal strong { flex: 1; min-width: 0; font-weight: 500; }
+.messages { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+.message { align-items: flex-end; margin-bottom: 12px; }
+.mine { justify-content: flex-end; }
+.bubble { max-width: 80%; overflow-wrap: anywhere; border-radius: 12px; padding: 8px 12px; background: var(--hl-surface-sunken); color: var(--hl-ink); }
+.bubble p { margin: 0; white-space: pre-wrap; }
+.mine .bubble { background: var(--hl-accent-soft); }
+.bubble small { color: var(--hl-ink-2); }
+.compose { padding: 12px 16px; border-top: var(--hl-card-border); }
+.compose :deep(textarea) { flex: 1; min-width: 0; min-height: 44px; resize: none; }
+.load-error { grid-column: 1 / -1; }
+@media (max-width: 1023.98px) {
+    .inbox { grid-template-columns: minmax(0, 1fr); height: auto; }
+    .rail { border: 0; }
+    .active .rail, .prompt { display: none; }
+    .inbox.active { border: 0; border-radius: 0; }
+    .thread { height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 }
 </style>

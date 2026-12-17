@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { HlAvatar, HlButton, HlCard, HlChip, HlConfirm, HlIcon, LINE_MAP, toast, type LineKey } from '@/design'
+import { HlAvatar, HlButton, HlChip, HlConfirm, HlIcon, LINE_MAP, toast, type LineKey } from '@/design'
 import { contentApi, dateText, plainText, type MeshPost } from '../api'
 import { requireSession, authDialog } from '../session'
 import ContentComments from './ContentComments.vue'
@@ -10,9 +10,8 @@ import ReportAction from './ReportAction.vue'
 const props = defineProps<{ post: MeshPost; detail?: boolean }>()
 const emit = defineEmits<{ open: [id: string, el: HTMLElement]; changed: [] }>()
 const router = useRouter()
-const card = ref<InstanceType<typeof HlCard>>()
+const card = ref<HTMLElement>()
 const commentsOpen = ref(false)
-const expanded = ref(false)
 const confirming = ref(false)
 const deleting = ref(false)
 const postLine = computed(() => (props.post.kind in LINE_MAP ? props.post.kind : 'qa') as LineKey)
@@ -27,7 +26,6 @@ type Action = keyof typeof actions
 const visibleActions = computed(() => (Object.keys(actions) as Action[]).filter(k =>
     (k !== 'same' || postLine.value === 'qa') && (k !== 'watch' || (props.detail && postLine.value === 'qa'))))
 const busy = ref<Action>()
-const ding = ref<Action>()
 const overrides = ref<Partial<Record<Action, boolean>>>({})
 watch(() => props.post, () => {
     for (const k of visibleActions.value) {
@@ -39,7 +37,7 @@ function count(k: Action) {
     const { count: key, field } = actions[k]
     return key ? Math.max(0, (props.post[key] || 0) + Number(enabled(k)) - Number(Boolean(props.post[field]))) : undefined
 }
-function open() { if (card.value) emit('open', props.post.id, card.value.$el) }
+function open() { if (card.value) emit('open', props.post.id, card.value) }
 async function action(kind: Action) {
     if (busy.value || !requireSession()) return
     const previous = overrides.value[kind]
@@ -47,8 +45,6 @@ async function action(kind: Action) {
     const id = props.post.id
     overrides.value[kind] = next
     busy.value = kind
-    ding.value = kind
-    if (/Android/i.test(navigator.userAgent)) navigator.vibrate?.(8)
     try {
         if (kind === 'like') await contentApi.like(id, next)
         else if (kind === 'favorite') await contentApi.favorite(id, next)
@@ -84,13 +80,15 @@ async function share() {
 }
 </script>
 <template>
-    <HlCard ref="card" :line="postLine" :variant="detail ? 'default' : 'bubble'" :interactive="!detail" class="speech">
+    <article ref="card" class="post" :class="{ detail }" :data-line="postLine">
         <header class="byline">
             <HlChip :line="postLine" variant="minibus">{{ LINE_MAP[postLine].label }}</HlChip>
-            <RouterLink v-if="post.authorId" :to="'/u/' + post.authorId" class="author">
-                <HlAvatar :src="post.authorAvatar" :name="post.authorName" :size="24" />{{ post.authorName }}
-            </RouterLink>
-            <span v-else class="author"><HlAvatar :src="post.authorAvatar" :name="post.authorName" :size="24" />{{ post.authorName }}</span>
+            <span>·</span>
+            <component :is="post.authorId ? 'RouterLink' : 'span'" :to="post.authorId ? '/u/' + post.authorId : undefined" class="author">
+                <HlAvatar :src="post.authorAvatar" :name="post.authorName" :size="24" />
+                <span>{{ post.authorName }}</span>
+            </component>
+            <span>·</span>
             <time :datetime="post.createdAt">{{ dateText(post.createdAt) }}</time>
             <template v-if="detail">
                 <RouterLink v-if="post.own && post.status !== 2" :to="'/edit/' + post.id">编辑</RouterLink>
@@ -98,52 +96,80 @@ async function share() {
                 <ReportAction v-else :id="post.id" />
             </template>
         </header>
-        <h2 class="hl-display"><template v-if="detail">{{ post.title }}</template><button v-else class="text-hit" @click="open">{{ post.title }}</button></h2>
-        <HlButton v-if="post.locked" variant="sun" size="sm" @click="authDialog = 'login'">登录后查看完整内容与回答</HlButton>
-        <div v-else-if="detail" class="rich-content" v-html="post.content"></div>
-        <template v-else>
-            <button v-if="excerpt" class="text-hit excerpt" @click="open">{{ expanded ? excerpt : excerpt.slice(0, 160) }}</button>
-            <HlButton v-if="excerpt.length > 160" size="sm" variant="ghost" @click="expanded = !expanded">{{ expanded ? '收起' : '展开' }}</HlButton>
-            <div v-if="post.images?.length" class="thumbs">
-                <button v-for="url in post.images.slice(0, 3)" :key="url" class="text-hit" @click="open"><img :src="url" alt="帖子图片" loading="lazy" /></button>
+        <div class="content">
+            <div class="copy">
+                <h2 v-if="detail">{{ post.title }}</h2>
+                <h2 v-else><button class="title" @click="open">{{ post.title }}</button></h2>
+                <HlButton v-if="post.locked" size="sm" @click="authDialog = 'login'">登录后查看完整内容与回答</HlButton>
+                <template v-else-if="detail">
+                    <div class="rich-content" v-html="post.content"></div>
+                    <div v-if="post.images?.length" class="gallery">
+                        <img v-for="url in post.images" :key="url" :src="url" alt="帖子图片" loading="lazy" />
+                    </div>
+                </template>
+                <button v-else-if="excerpt" class="excerpt" @click="open">{{ excerpt }}</button>
+                <div v-if="post.tags?.length" class="tags">
+                    <RouterLink v-for="tag in (detail ? post.tags : post.tags.slice(0, 3))" :key="tag" :to="'/tag/' + encodeURIComponent(tag)">
+                        #{{ tag }}
+                    </RouterLink>
+                </div>
             </div>
-        </template>
-        <div v-if="post.tags?.length" class="stickers">
-            <RouterLink v-for="tag in post.tags" :key="tag" :to="'/tag/' + encodeURIComponent(tag)">
-                <HlChip :line="postLine" variant="soft" interactive>#{{ tag }}</HlChip>
-            </RouterLink>
+            <button v-if="!detail && !post.locked && post.images?.[0]" class="thumbnail" @click="open">
+                <img :src="post.images[0]" alt="帖子图片" loading="lazy" />
+            </button>
         </div>
-        <footer class="interactions">
-            <HlButton v-for="k in visibleActions" :key="k" size="sm" :aria-pressed="enabled(k)" :disabled="!!busy"
-                :variant="enabled(k) ? (k === 'same' ? 'sun' : 'line') : 'ghost'" :class="{ 'hl-anim-ding': ding === k }"
-                @animationend="ding = undefined" @click="action(k)">
-                <HlIcon :name="actions[k].icon" :size="16" />{{ k === 'watch' && enabled(k) ? '已蹲帖' : actions[k].label }} {{ count(k) }}
-            </HlButton>
-            <HlButton size="sm" variant="ghost" :aria-expanded="commentsOpen" @click="commentsOpen = !commentsOpen">
-                <HlIcon name="chat" :size="16" />评论 {{ post.commentCount || 0 }}
-            </HlButton>
-            <HlButton size="sm" variant="ghost" @click="share"><HlIcon name="share" :size="16" />转发</HlButton>
+        <footer class="interactions hl-numeric">
+            <template v-for="k in visibleActions" :key="k">
+                <button v-if="k === 'favorite'" :aria-expanded="commentsOpen" @click="commentsOpen = !commentsOpen">
+                    <HlIcon name="chat" :size="15" />评论 {{ post.commentCount || 0 }}
+                </button>
+                <button :aria-pressed="enabled(k)" :disabled="!!busy" @click="action(k)">
+                    <HlIcon :name="actions[k].icon" :size="15" />{{ k === 'watch' && enabled(k) ? '已蹲帖' : actions[k].label }} {{ count(k) }}
+                </button>
+            </template>
+            <button @click="share"><HlIcon name="share" :size="15" />分享</button>
         </footer>
         <ContentComments v-if="commentsOpen" :id="post.id" inline @changed="emit('changed')" />
         <HlConfirm v-if="confirming" :open="confirming" title="删除帖子" message="删除这条内容？" confirm-label="删除" danger
             :loading="deleting" @confirm="remove" @cancel="confirming = false" />
-    </HlCard>
+    </article>
 </template>
+
 <style scoped>
-.speech { display: grid; gap: var(--hl-space-2); min-width: 0; overflow-wrap: anywhere; border: var(--hl-sticker-border); box-shadow: var(--hl-shadow-pop-sm); }
-.speech > .hl-btn { justify-self: start; }
-.byline, .author, .stickers, .interactions { display: flex; align-items: center; gap: var(--hl-space-2); flex-wrap: wrap; }
-.byline { font-size: var(--hl-text-sm); }
-.byline time { margin-inline-start: auto; color: var(--hl-ink-3); font-size: var(--hl-text-xs); }
-.speech h2 { margin: 0; font-size: var(--hl-text-xl); }
-.text-hit { display: block; background: none; padding: 0; border: 0; text-align: start; font: inherit; overflow-wrap: anywhere; cursor: pointer; }
-.excerpt { font-size: var(--hl-text-md); color: var(--hl-ink-2); }
-.thumbs { display: grid; gap: var(--hl-space-2); grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.thumbs img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--hl-radius-sm); }
-.interactions { gap: var(--hl-space-1); }
-.interactions button { padding-inline: var(--hl-space-2); }
-@media (max-width: 1023.98px) {
-    .text-hit, .byline a, .stickers a { min-height: 44px; min-width: 44px; }
-    .byline a, .stickers a { display: inline-flex; align-items: center; }
+.post { padding: 16px 20px; text-align: left; overflow-wrap: anywhere; transition: background-color var(--hl-dur-press); }
+.post:not(.detail):hover { background: var(--hl-surface-sunken); }
+.byline, .author, .tags, .interactions { display: flex; align-items: center; gap: 6px; font-size: var(--hl-text-sm); color: var(--hl-ink-3); }
+.byline { margin-bottom: 3px; }
+.byline .hl-minibus-tag { height: 20px; }
+.author { min-width: 0; }
+.author .hl-avatar { width: 20px !important; height: 20px !important; }
+.author span:last-child, .tags a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.byline time { white-space: nowrap; }
+.content { display: flex; gap: 16px; }
+.copy { flex: 1; min-width: 0; }
+h2 { font-size: 16px; font-weight: 600; line-height: 1.45; margin: 0; }
+.title, .excerpt, .thumbnail, .interactions button { background: none; border: 0; padding: 0; text-align: left; font: inherit; cursor: pointer; }
+.title, .excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.excerpt { margin-top: 2px; font-size: 14px; line-height: 1.55; color: var(--hl-ink-2); }
+.thumbnail { flex: none; width: 112px; height: 84px; }
+.thumbnail img, .gallery img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--hl-radius-sm); }
+.tags { gap: 12px; line-height: 18px; margin-top: 3px; }
+.interactions { gap: 16px; flex-wrap: wrap; }
+.interactions button { display: inline-flex; align-items: center; gap: 4px; height: 32px; white-space: nowrap; color: inherit; }
+.title:hover, .byline a:hover, .tags a:hover, .interactions button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) { color: var(--hl-accent-text); }
+.detail { background: var(--hl-surface); border: var(--hl-card-border); border-radius: var(--hl-radius-card); }
+.detail .byline, .detail .tags { flex-wrap: wrap; }
+.detail h2 { margin: 12px 0; font-size: 24px; }
+.rich-content { font-size: 16px; line-height: 1.75; }
+.rich-content :deep(img) { max-width: 100%; }
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.detail .interactions { border-top: var(--hl-card-border); padding-top: 8px; margin-top: 16px; }
+@media (max-width: 639px) {
+    .post { padding: 12px; }
+    .byline { gap: 4px; font-size: 12px; }
+    .content { gap: 10px; }
+    .thumbnail { width: 84px; height: 63px; }
+    .interactions { gap: 0 8px; justify-content: space-between; font-size: 12px; }
+    .interactions button { gap: 2px; }
 }
 </style>

@@ -45,63 +45,48 @@ const emit = defineEmits<{
 .hl-segmented {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 2px;
     max-width: 100%;
     overflow-x: auto;
-    padding: 4px;
-    border-radius: var(--hl-radius-pill);
-    border: var(--hl-sticker-border);
-    background: var(--hl-surface);
+    height: 32px;
+    padding: 2px;
+    border-radius: var(--hl-radius-md);
+    background: var(--hl-surface-sunken);
     scrollbar-width: none;
-}
-
-.hl-segmented::-webkit-scrollbar {
-    display: none;
 }
 
 .hl-segmented__item {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 34px;
-    padding: 0 14px;
-    border: 1.5px solid transparent;
-    border-radius: var(--hl-radius-pill);
+    height: 100%;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: var(--hl-radius-sm);
     background: transparent;
     color: var(--hl-ink-2);
     font-size: var(--hl-text-sm);
-    font-weight: 800;
+    font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
-    transition:
-        background-color var(--hl-dur-state) var(--hl-ease-out),
-        color var(--hl-dur-state) var(--hl-ease-out),
-        transform var(--hl-dur-press) var(--hl-ease-out);
+    transition: background-color var(--hl-dur-press), color var(--hl-dur-press);
 }
 
-.hl-segmented__item:hover:not(.is-active) {
+.hl-segmented__item:hover {
     color: var(--hl-ink);
-    background: var(--hl-surface-sunken);
 }
 
 .hl-segmented__item.is-active {
-    background: var(--hl-line-fill);
-    color: var(--hl-line-on-fill);
-    border: var(--hl-sticker-border);
-    box-shadow: var(--hl-shadow-pop-sm);
+    background: var(--hl-surface);
+    color: var(--hl-ink);
+    border-color: var(--hl-stroke);
 }
 
 .hl-segmented__dot {
     width: 8px;
     height: 8px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: var(--hl-line-fill);
-    border: 1px solid var(--hl-ink);
-}
-
-.hl-segmented__item.is-active .hl-segmented__dot {
-    background: var(--hl-line-on-fill);
-    border-color: transparent;
 }
 
 .hl-segmented__badge {
@@ -110,12 +95,5 @@ const emit = defineEmits<{
     border-radius: var(--hl-radius-pill);
     background: var(--hl-surface-sunken);
     color: var(--hl-ink);
-}
-
-@media (max-width: 1023.98px) {
-    .hl-segmented__item {
-        min-height: 38px;
-        padding: 0 16px;
-    }
 }
 </style>

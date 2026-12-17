@@ -61,7 +61,7 @@ const stars = [1, 2, 3, 4, 5]
 }
 
 .hl-stars__btn.is-filled {
-    color: var(--hl-sun-text);
+    color: #F79009;
 }
 
 .hl-stars__btn.is-interactive {

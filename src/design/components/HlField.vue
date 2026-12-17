@@ -40,7 +40,7 @@ const props = defineProps<{
 
 .hl-field__label {
     font-size: var(--hl-text-sm);
-    font-weight: 800;
+    font-weight: 500;
     color: var(--hl-ink);
 }
 
@@ -63,7 +63,7 @@ const props = defineProps<{
 .hl-field__error {
     margin: 0;
     font-size: var(--hl-text-xs);
-    font-weight: 700;
+    font-weight: 500;
     color: var(--hl-danger-text);
 }
 </style>

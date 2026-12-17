@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { deterministicTilt, type LineKey } from '../lines'
+import type { LineKey } from '../lines'
 
 const props = withDefaults(
     defineProps<{
@@ -16,11 +15,6 @@ const props = withDefaults(
         interactive: false
     }
 )
-
-const tiltStyle = computed(() => {
-    if (!props.tiltSeed) return undefined
-    return { '--hl-tilt': `${deterministicTilt(props.tiltSeed, 2.2)}deg` }
-})
 </script>
 
 <template>
@@ -36,10 +30,9 @@ const tiltStyle = computed(() => {
         class="hl-chip"
         :class="[
             `hl-chip--${props.variant}`,
-            { 'hl-chip--active': props.active, 'hl-chip--interactive': props.interactive, 'hl-chip--tilted': Boolean(props.tiltSeed) }
+            { 'hl-chip--active': props.active, 'hl-chip--interactive': props.interactive }
         ]"
         :data-line="props.line"
-        :style="tiltStyle"
     >
         <slot />
     </span>
@@ -50,72 +43,39 @@ const tiltStyle = computed(() => {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 30px;
-    padding: 4px 12px;
-    border-radius: var(--hl-radius-pill);
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--hl-radius-sm);
     font-size: var(--hl-text-sm);
-    font-weight: 700;
-    line-height: 1.2;
+    font-weight: 500;
     white-space: nowrap;
-    transition: transform var(--hl-dur-press) var(--hl-ease-out), box-shadow var(--hl-dur-press) var(--hl-ease-out);
-}
-
-.hl-chip--sticker {
-    background: var(--hl-surface);
-    color: var(--hl-ink);
-    border: var(--hl-sticker-border);
-}
-
-.hl-chip--sticker.hl-chip--active {
-    background: var(--hl-line-fill);
-    color: var(--hl-line-on-fill);
-    box-shadow: var(--hl-shadow-pop-sm);
+    background: var(--hl-surface-sunken);
+    color: var(--hl-ink-2);
+    transition: background-color var(--hl-dur-press), color var(--hl-dur-press);
 }
 
 .hl-chip--soft {
     background: var(--hl-line-soft);
     color: var(--hl-line-text);
-    border: 1.5px solid transparent;
-}
-
-.hl-chip--soft.hl-chip--active {
-    background: var(--hl-line-fill);
-    color: var(--hl-line-on-fill);
-    border: var(--hl-sticker-border);
 }
 
 .hl-chip--sun {
-    background: var(--hl-sun);
-    color: var(--hl-on-sun);
-    border: var(--hl-sticker-border);
+    background: var(--hl-sun-soft);
+    color: var(--hl-sun-text);
 }
 
-.hl-chip--tilted {
-    transform: rotate(var(--hl-tilt, 0deg));
+.hl-chip--active {
+    background: var(--hl-accent-soft);
+    color: var(--hl-accent-text);
+    border: 1px solid color-mix(in srgb, var(--hl-accent) 20%, transparent);
+    padding: 0 9px;
 }
 
 .hl-chip--interactive {
     cursor: pointer;
 }
 
-@media (hover: hover) {
-    .hl-chip--interactive:hover {
-        transform: rotate(0deg) translateY(-2px);
-        box-shadow: var(--hl-shadow-pop-sm);
-    }
-}
-
-@media (max-width: 1023.98px) {
-    .hl-chip--interactive {
-        min-height: 38px;
-        padding: 6px 14px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .hl-chip--tilted,
-    .hl-chip--interactive:hover {
-        transform: none;
-    }
+.hl-chip--interactive:hover {
+    color: var(--hl-ink);
 }
 </style>

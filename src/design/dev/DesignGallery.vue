@@ -44,44 +44,39 @@ const pulseAnswers = ref(3906)
     <div class="hl-gallery">
         <section class="hl-gallery__hero">
             <div>
-                <HlChip variant="sun">WAVE 0 · DESIGN SYSTEM GALLERY</HlChip>
-                <h1 class="hl-display hl-gallery__title">HKUmesh · 叮叮 POP 原语画廊</h1>
-                <p class="hl-gallery__sub">
-                    Sunlit Campus（晴空校园）与 Neon Campus（霓虹校园）双主题全原语实机验收页。
-                </p>
+                <h1 class="hl-display hl-gallery__title">HKUmesh · Campus Calm</h1>
+                <p class="hl-gallery__sub">浅色与深色模式下的社区组件预览</p>
             </div>
             <div class="hl-gallery__actions">
                 <HlButton variant="primary" @click="toggleTheme()">
                     <HlIcon :name="currentTheme === 'dark' ? 'sun' : 'moon'" :size="16" />
-                    切换 {{ currentTheme === 'dark' ? 'Sunlit 浅色' : 'Neon 深色' }}
+                    切换 {{ currentTheme === 'dark' ? '浅色模式' : '深色模式' }}
                 </HlButton>
-                <HlButton variant="lime" @click="toast.success('叮！乐观交互成功反馈')">触发 Toast</HlButton>
-                <HlButton variant="secondary" @click="sheetOpen = true">打开 Sheet</HlButton>
-                <HlButton variant="danger" @click="confirmOpen = true">打开 Confirm</HlButton>
+                <HlButton variant="secondary" @click="toast.success('操作成功')">显示提示</HlButton>
+                <HlButton variant="secondary" @click="sheetOpen = true">打开弹窗</HlButton>
+                <HlButton variant="danger" @click="confirmOpen = true">删除确认</HlButton>
             </div>
         </section>
 
         <section class="hl-gallery__section">
-            <h2 class="hl-gallery__h2">1. 六线色彩与小巴牌标签</h2>
+            <h2 class="hl-gallery__h2">1. 版块与标签</h2>
             <div class="hl-gallery__lines">
-                <HlCard v-for="line in LINES" :key="line.key" :line="line.key" variant="tile" filled>
+                <HlCard v-for="line in LINES" :key="line.key" :line="line.key">
                     <div class="hl-gallery__line-row">
                         <HlChip :line="line.key" variant="minibus">{{ line.label }}</HlChip>
                         <HlIcon :name="line.icon" :size="20" />
                     </div>
-                    <strong class="hl-gallery__line-name">{{ line.label }}线</strong>
+                    <strong class="hl-gallery__line-name">{{ line.label }}</strong>
                     <small>{{ line.tagline }}</small>
                 </HlCard>
             </div>
         </section>
 
         <section class="hl-gallery__section">
-            <h2 class="hl-gallery__h2">2. 按钮、分段切换与贴纸芯片</h2>
+            <h2 class="hl-gallery__h2">2. 按钮、分段切换与筛选标签</h2>
             <div class="hl-gallery__row">
                 <HlButton variant="primary">Primary 主按钮</HlButton>
-                <HlButton variant="lime">＋ 青柠发布</HlButton>
-                <HlButton variant="sun">同问 28</HlButton>
-                <HlButton variant="line">当前线路按钮</HlButton>
+                <HlButton variant="secondary">同问 28</HlButton>
                 <HlButton variant="secondary">Secondary 次按钮</HlButton>
                 <HlButton variant="ghost">Ghost</HlButton>
                 <HlButton variant="danger">删除</HlButton>
@@ -93,10 +88,10 @@ const pulseAnswers = ref(3906)
                 />
             </div>
             <div class="hl-gallery__row">
-                <HlChip line="qa" tilt-seed="选课" interactive>#选课</HlChip>
-                <HlChip line="job" tilt-seed="内推" active interactive>#内推</HlChip>
-                <HlChip line="life" tilt-seed="美食" variant="soft" interactive>#美食</HlChip>
-                <HlChip variant="sun" tilt-seed="hot" interactive>HOT 连投 ×7</HlChip>
+                <HlChip line="qa" interactive>#选课</HlChip>
+                <HlChip line="job" active interactive>#内推</HlChip>
+                <HlChip line="life" variant="soft" interactive>#美食</HlChip>
+                <HlChip variant="sun" interactive>热门</HlChip>
                 <HlBadge :count="3" />
                 <HlBadge :count="120" />
                 <HlAvatar name="Alex Chen" :size="40" verified />
@@ -104,10 +99,10 @@ const pulseAnswers = ref(3906)
         </section>
 
         <section class="hl-gallery__section">
-            <h2 class="hl-gallery__h2">3. Bento 动态舞台与实体物件卡片家族</h2>
+            <h2 class="hl-gallery__h2">3. 统计与内容卡片</h2>
             <div class="hl-gallery__cards">
-                <HlCard line="course" variant="tile" filled>
-                    <span class="hl-mono">CAMPUS PULSE ● LIVE</span>
+                <HlCard line="course">
+                    <span class="hl-mono">社区统计</span>
                     <div class="hl-gallery__pulse-nums">
                         <div>
                             <strong class="hl-display hl-gallery__big"><HlCounter :value="pulseQuestions" /></strong>
@@ -118,12 +113,12 @@ const pulseAnswers = ref(3906)
                             <span>回答</span>
                         </div>
                     </div>
-                    <HlButton size="sm" variant="sun" @click="pulseQuestions += 7; pulseAnswers += 19">
-                        测试数字滚动 +7
+                    <HlButton size="sm" variant="secondary" @click="pulseQuestions += 7; pulseAnswers += 19">
+                        更新统计
                     </HlButton>
                 </HlCard>
 
-                <HlCard line="qa" variant="bubble" interactive>
+                <HlCard line="qa" interactive>
                     <HlChip line="qa" variant="minibus">问答</HlChip>
                     <h3 class="hl-gallery__card-title">COMP3297 期末是 open book 吗？</h3>
                     <p class="hl-gallery__card-copy">想请教上过这门课的同学，平时 workload 和期末开卷重点怎么分配时间？</p>
@@ -143,7 +138,7 @@ const pulseAnswers = ref(3906)
                     </template>
                 </HlTicket>
 
-                <HlCard line="rental" variant="keycard" interactive>
+                <HlCard line="rental" interactive>
                     <HlChip line="rental" variant="minibus">租房</HlChip>
                     <h3 class="hl-gallery__card-title">坚尼地城两房招室友 · 近港铁</h3>
                     <p class="hl-gallery__card-copy">作息规律不抽烟，5 月起租，拎包入住。</p>
@@ -182,11 +177,11 @@ const pulseAnswers = ref(3906)
                     <HlSkeleton height="22px" width="60%" />
                     <HlSkeleton height="14px" width="90%" />
                 </div>
-                <HlState kind="empty" action-label="立刻发车" @action="toast.info('发车入口就绪')" />
+                <HlState kind="empty" action-label="发布内容" @action="toast.info('已选择发布内容')" />
             </div>
         </section>
 
-        <HlSheet :open="sheetOpen" title="叮叮 Sheet 示例" @close="sheetOpen = false">
+        <HlSheet :open="sheetOpen" title="弹窗示例" @close="sheetOpen = false">
             <p>桌面端居中弹出，移动端（&lt;1024px）自动变为贴底圆角抽屉，支持 Esc 与遮罩点击关闭。</p>
             <template #footer>
                 <HlButton variant="secondary" @click="sheetOpen = false">关闭</HlButton>
@@ -208,6 +203,7 @@ const pulseAnswers = ref(3906)
 
 <style scoped>
 .hl-gallery {
+    text-align: left;
     display: flex;
     flex-direction: column;
     gap: 28px;
@@ -221,9 +217,8 @@ const pulseAnswers = ref(3906)
     gap: 16px;
     padding: 24px;
     border-radius: var(--hl-radius-tile);
-    border: var(--hl-sticker-border);
+    border: var(--hl-card-border);
     background: var(--hl-surface);
-    box-shadow: var(--hl-shadow-pop);
 }
 
 .hl-gallery__title {
@@ -253,7 +248,7 @@ const pulseAnswers = ref(3906)
 .hl-gallery__h2 {
     margin: 0;
     font-size: var(--hl-text-xl);
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .hl-gallery__lines {
@@ -272,13 +267,13 @@ const pulseAnswers = ref(3906)
 .hl-gallery__line-name {
     display: block;
     font-size: var(--hl-text-lg);
-    font-weight: 900;
+    font-weight: 600;
     margin-bottom: 4px;
 }
 
 .hl-gallery__cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
     gap: 16px;
 }
 
@@ -290,13 +285,13 @@ const pulseAnswers = ref(3906)
 
 .hl-gallery__big {
     display: block;
-    font-size: 38px;
+    font-size: 24px;
 }
 
 .hl-gallery__card-title {
     margin: 10px 0 6px;
     font-size: var(--hl-text-lg);
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .hl-gallery__card-copy {
@@ -307,13 +302,13 @@ const pulseAnswers = ref(3906)
 
 .hl-gallery__meta {
     font-size: var(--hl-text-xs);
-    font-weight: 700;
+    font-weight: 600;
     color: var(--hl-ink-3);
 }
 
 .hl-gallery__price {
     font-size: var(--hl-text-lg);
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .hl-gallery__forms {

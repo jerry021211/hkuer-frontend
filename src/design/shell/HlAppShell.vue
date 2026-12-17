@@ -49,9 +49,7 @@ onMounted(async () => {
     try {
         await loadSession()
         await refreshUnreadCounts()
-    } catch {
-        // Keep public pages usable when offline.
-    }
+    } catch {}
 })
 
 onBeforeUnmount(() => {
@@ -115,8 +113,8 @@ watch(
             </RouterView>
         </main>
 
-        <footer v-if="!immersive && !isMobile" class="hl-footer">
-            <span>© {{ new Date().getFullYear() }} HKUmesh · 叮叮 POP</span>
+        <footer v-if="!immersive && !isMobile && !['/home', '/login', '/register'].includes(route.path)" class="hl-footer">
+            <span>© {{ new Date().getFullYear() }} HKUmesh</span>
             <span class="hl-footer__links">
                 <RouterLink to="/announcements">公告</RouterLink>
                 <RouterLink to="/about">关于</RouterLink>
@@ -151,7 +149,7 @@ watch(
 }
 
 .hl-app.is-mobile .hl-main {
-    padding: 12px 14px calc(92px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 14px calc(var(--hl-tabbar-height) + 16px + env(safe-area-inset-bottom, 0px));
 }
 
 .hl-app.immersive .hl-main {
@@ -168,7 +166,7 @@ watch(
     justify-content: space-between;
     gap: 16px;
     font-size: var(--hl-text-xs);
-    font-weight: 700;
+    font-weight: 400;
     color: var(--hl-ink-3);
 }
 

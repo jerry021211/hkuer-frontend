@@ -95,11 +95,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <HlSheet :open="props.open" title="⌘K 线路速查" max-width="580px" @close="emit('close')">
+    <HlSheet :open="props.open" title="全站搜索" max-width="580px" @close="emit('close')">
         <div class="hl-palette">
             <HlInput
                 v-model="query"
-                placeholder="搜课程代码、问答、内推、二手、租房…"
+                placeholder="搜索帖子、课程、商品"
                 @keydown="($event.key === 'Enter') && submitFullSearch()"
             >
                 <template #prefix>
@@ -108,29 +108,29 @@ onBeforeUnmount(() => {
             </HlInput>
 
             <div v-if="!query.trim()" class="hl-palette__section">
-                <p class="hl-palette__heading">快捷发车</p>
+                <p class="hl-palette__heading">快捷操作</p>
                 <div class="hl-palette__shortcuts">
                     <button type="button" class="hl-palette__row" @click="goTo('/courses/pk')">
-                        <HlChip line="course" variant="minibus">PK</HlChip>
-                        <span>进入选课 PK 擂台</span>
+                        <HlChip line="course" variant="minibus">课程</HlChip>
+                        <span>进入选课 PK</span>
                     </button>
                     <button
                         type="button"
                         class="hl-palette__row"
                         @click="emit('close'); emit('openCreate')"
                     >
-                        <HlChip line="market" variant="minibus">发布</HlChip>
-                        <span>发一条新提问 / 二手 / 租房</span>
+                        <HlChip line="qa" variant="minibus">发帖</HlChip>
+                        <span>选择版块并发布内容</span>
                     </button>
                     <button type="button" class="hl-palette__row" @click="toggleTheme()">
-                        <HlChip variant="sun">{{ currentTheme === 'dark' ? '浅色' : '霓虹' }}</HlChip>
-                        <span>切换 {{ currentTheme === 'dark' ? 'Sunlit Campus 浅色' : 'Neon Campus 深色' }}</span>
+                        <HlChip line="rental" variant="minibus">主题</HlChip>
+                        <span>{{ currentTheme === 'dark' ? '切换浅色模式' : '切换深色模式' }}</span>
                     </button>
                 </div>
             </div>
 
             <div v-else class="hl-palette__results">
-                <p v-if="loading" class="hl-palette__status">正在沿各条线路检索…</p>
+                <p v-if="loading" class="hl-palette__status">正在搜索…</p>
 
                 <div v-if="courseHits.length" class="hl-palette__section">
                     <p class="hl-palette__heading">课程</p>
@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
                         class="hl-palette__row"
                         @click="goTo(`/courses/${course.id}`)"
                     >
-                        <span class="hl-mono hl-palette__code">{{ course.code }}</span>
+                        <HlChip line="course" variant="minibus">{{ course.code }}</HlChip>
                         <span class="hl-palette__text">{{ course.name }}</span>
                     </button>
                 </div>
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <p v-if="!loading && !courseHits.length && !postHits.length" class="hl-palette__status">
-                    没有直接命中，按 Enter 前往完整搜索页查看全部结果。
+                    暂无匹配结果
                 </p>
 
                 <button type="button" class="hl-palette__more" @click="submitFullSearch">
@@ -190,10 +190,8 @@ onBeforeUnmount(() => {
 .hl-palette__heading {
     margin: 0;
     font-size: var(--hl-text-xs);
-    font-weight: 800;
+    font-weight: 500;
     color: var(--hl-ink-3);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
 }
 
 .hl-palette__shortcuts,
@@ -210,27 +208,19 @@ onBeforeUnmount(() => {
     width: 100%;
     padding: 10px 12px;
     border-radius: var(--hl-radius-md);
-    border: 1.5px solid var(--hl-stroke);
+    border: 1px solid var(--hl-stroke);
     background: var(--hl-surface);
     color: var(--hl-ink);
     font-size: var(--hl-text-sm);
-    font-weight: 700;
+    font-weight: 400;
     text-align: left;
     cursor: pointer;
+    transition: border-color var(--hl-dur-press), background-color var(--hl-dur-press);
 }
 
 .hl-palette__row:hover {
-    border-color: var(--hl-ink);
+    border-color: var(--hl-stroke-strong);
     background: var(--hl-surface-sunken);
-}
-
-.hl-palette__code {
-    font-size: var(--hl-text-xs);
-    font-weight: 800;
-    padding: 2px 8px;
-    border-radius: var(--hl-radius-pill);
-    background: var(--hl-course-soft);
-    color: var(--hl-course-text);
 }
 
 .hl-palette__text {
@@ -251,11 +241,13 @@ onBeforeUnmount(() => {
     align-self: flex-start;
     padding: 6px 12px;
     border: 0;
-    border-radius: var(--hl-radius-pill);
-    background: var(--hl-line-soft);
-    color: var(--hl-line-text);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    border-radius: var(--hl-radius-sm);
+    background: var(--hl-accent-soft);
+    color: var(--hl-accent-text);
     font-size: var(--hl-text-sm);
-    font-weight: 800;
+    font-weight: 500;
     cursor: pointer;
 }
 </style>

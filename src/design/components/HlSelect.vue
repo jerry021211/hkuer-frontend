@@ -44,18 +44,18 @@ const emit = defineEmits<{
     height: 44px;
     padding: 10px 14px;
     border-radius: var(--hl-radius-md);
-    border: 1.5px solid var(--hl-control-border);
-    background: var(--hl-surface);
+    border: 1px solid var(--hl-control-border);
+    background: var(--hl-surface-sunken);
     color: var(--hl-ink);
     font-size: var(--hl-text-md);
-    font-weight: 600;
+    font-weight: 400;
     line-height: 1.4;
     cursor: pointer;
 }
 
 .hl-select:focus {
     outline: none;
-    border-color: var(--hl-ink);
+    border-color: var(--hl-accent);
     box-shadow: var(--hl-focus-ring);
 }
 </style>

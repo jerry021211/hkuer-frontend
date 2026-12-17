@@ -199,6 +199,10 @@ const publicTabs = computed(() => [
     {value:'reviews',label:'评价',badge:profile.value?.stats?.reviews || 0}
 ])
 const pageCount = computed(() => Math.max(1, Math.ceil(contentTotal.value / 20)))
+async function editProfile() {
+    if (publicPage.value || section.value !== 'info') await router.push('/profile/info')
+    document.getElementById('nickname')?.focus()
+}
 </script>
 
 <template>
@@ -208,26 +212,28 @@ const pageCount = computed(() => Math.max(1, Math.ceil(contentTotal.value / 20))
         <HlState v-else-if="error" kind="error" :description="error" action-label="重试" @action="load();loadContent()" />
         <HlSkeleton v-else-if="!profile" />
         <template v-else>
-            <HlCard variant="tile" class="passport" :class="{ verified: profile.verifiedHku }">
-                <div class="mast"><HlIcon name="tram" /> HKUer Transit Passport
-                    <HlButton variant="ghost" size="sm" @click="badgeHelp=true">徽章说明</HlButton>
-                </div>
+            <HlCard class="profile-head">
                 <div class="identity">
-                    <HlAvatar :src="profile.avatar" :name="profile.nickname" :verified="profile.verifiedHku" :size="72" />
-                    <div class="name"><h1 class="hl-display">{{ profile.nickname }}</h1>
-                        <small>加入于 <time class="hl-mono">{{ profile.createdAt?.slice(0,7).replace('-','.') }}</time></small>
+                    <HlAvatar :src="profile.avatar" :name="profile.nickname" :size="72" />
+                    <div class="name">
+                        <div class="row">
+                            <h1>{{ profile.nickname }}</h1>
+                            <span v-if="profile.verifiedHku" class="verified">HKU 认证</span>
+                            <HlChip v-if="profile.activeBadge">{{ profile.badges?.find(b=>b.code===profile?.activeBadge)?.name || profile.activeBadge }}</HlChip>
+                        </div>
+                        <small>加入于 <time class="hl-numeric">{{ profile.createdAt?.slice(0,7).replace('-','.') }}</time></small>
                         <small v-if="profile.own">{{ profile.email }}</small>
                     </div>
-                    <template v-if="publicPage">
-                        <HlButton v-if="profile.own" @click="router.push('/profile/info')">编辑资料</HlButton>
-                        <HlButton v-else variant="primary" @click="chat"><HlIcon name="chat" />私信</HlButton>
-                    </template>
-                </div>
-                <div class="row"><HlChip v-if="profile.activeBadge" variant="sun">{{ profile.badges?.find(b=>b.code===profile?.activeBadge)?.name || profile.activeBadge }}</HlChip>
-                    <HlChip v-if="profile.verifiedHku" line="qa" variant="soft"><HlIcon name="shield" /> HKU 认证</HlChip>
+                    <div class="row">
+                        <HlButton variant="ghost" size="sm" @click="badgeHelp=true">徽章说明</HlButton>
+                        <HlButton v-if="profile.own" variant="secondary" @click="editProfile">编辑资料</HlButton>
+                        <HlButton v-else-if="publicPage" variant="primary" @click="chat"><HlIcon name="chat" />私信</HlButton>
+                    </div>
                 </div>
                 <p v-if="profile.bio">{{ profile.bio }}</p>
-                <div class="stats"><div v-for="stat in stats" :key="stat.label"><HlCounter :value="stat.value || 0" /><small>{{ stat.label }}</small></div></div>
+                <div class="stats hl-numeric">
+                    <div v-for="stat in stats" :key="stat.label"><HlCounter :value="stat.value || 0" /><small>{{ stat.label }}</small></div>
+                </div>
             </HlCard>
             <div class="layout" :class="{public: publicPage}">
                 <nav v-if="!publicPage" class="sections" aria-label="个人中心">
@@ -321,31 +327,29 @@ const pageCount = computed(() => Math.max(1, Math.ceil(contentTotal.value / 20))
 
 <style scoped>
 .profile,.body,.stack { display:grid; gap:var(--hl-space-4); min-width:0; }
-.profile { max-width:980px; margin:auto; }
-.back,.stack>.hl-btn { justify-self:start; }
-.passport,.block { min-width:0; padding:var(--hl-space-5); overflow-wrap:anywhere; }
-.passport { position:relative; overflow:hidden; background:linear-gradient(112deg,var(--hl-qa-soft),var(--hl-surface) 68%,var(--hl-rental-soft)); }
-.passport>* { position:relative; }
-@media(prefers-reduced-motion:no-preference) {
-    .passport.verified::before { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg,transparent 36%,color-mix(in srgb,var(--hl-qa-fill) 18%,transparent) 46%,color-mix(in srgb,var(--hl-rental-fill) 16%,transparent) 52%,transparent 62%); background-size:300% 100%; animation:foil 8s ease-in-out infinite alternate; }
-    @keyframes foil { from { background-position:100% 0; } to { background-position:0 0; } }
-}
-.mast,.identity,.between,.row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--hl-space-2); }
-.mast { font:700 var(--hl-text-sm) var(--hl-font-mono); border-bottom:var(--hl-sticker-border); padding-bottom:var(--hl-space-2); }
-.mast button { margin-left:auto; }
-.identity { gap:var(--hl-space-4); padding:var(--hl-space-4) 0; }
-.name { flex:1; min-width:0; }
-.name small { display:block; }
-h1,h2 { margin:0; }
-h2 { font-size:var(--hl-text-xl); }
-.stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin-top:var(--hl-space-4); border-top:var(--hl-card-border); padding-top:var(--hl-space-3); }
-.stats>div { display:grid; text-align:center; font-size:var(--hl-text-xl); }
-.stats small,time,small { color:var(--hl-ink-3); font-size:var(--hl-text-sm); }
-.layout { display:grid; grid-template-columns:180px minmax(0,1fr); align-items:start; gap:var(--hl-space-4); }
-.layout.public { grid-template-columns:minmax(0,1fr); }
-.sections { display:grid; gap:var(--hl-space-1); padding:var(--hl-space-2); border:var(--hl-sticker-border); border-radius:var(--hl-radius-md); background:var(--hl-surface); }
-.sections a { padding:var(--hl-space-2) var(--hl-space-3); border-radius:var(--hl-radius-sm); font-weight:700; }
-.sections a[aria-current=page] { background:var(--hl-qa-fill); color:var(--hl-qa-on-fill); }
+.profile { max-width: 880px; margin: auto; text-align: left; grid-template-columns: minmax(0, 1fr); }
+.back, .stack > .hl-btn { justify-self: start; }
+.profile-head, .block { min-width: 0; padding: 20px; overflow-wrap: anywhere; }
+.identity, .between, .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.identity { gap: 16px; }
+.identity .hl-avatar { width: 64px !important; height: 64px !important; font-size: 26px !important; }
+.name { flex: 1 1 160px; min-width: 0; }
+.name small { display: block; margin-top: 3px; }
+.verified { border-radius: var(--hl-radius-pill); padding: 2px 8px; font-size: 12px; background: var(--hl-accent-soft); color: var(--hl-accent-text); }
+h1, h2, strong { margin: 0; font-weight: 600; }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 16px; border-top: var(--hl-card-border); padding-top: 12px; }
+.stats > div { display: grid; text-align: center; font-size: 18px; font-weight: 600; }
+.stats > div + div { border-left: var(--hl-card-border); }
+time, small { color: var(--hl-ink-3); font-size: 13px; }
+.stats small { font-size: 12px; font-weight: 400; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.sections { display: flex; gap: 20px; border-bottom: var(--hl-card-border); overflow-x: auto; align-items: center; scrollbar-width: none; }
+.sections::-webkit-scrollbar { display: none; }
+.sections a { flex: none; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--hl-ink-2); font-size: 14px; font-weight: 500; }
+.sections a:hover, .sections a[aria-current=page] { color: var(--hl-ink); border-color: var(--hl-accent); }
+.block .hl-btn[aria-pressed=true] { background: var(--hl-accent-soft); color: var(--hl-accent-text); }
 .block { display:grid; gap:var(--hl-space-3); }
 .between { justify-content:space-between; }
 .suggestions { margin:var(--hl-space-2) 0; }
@@ -358,9 +362,6 @@ input[type=file] { max-width:100%; }
 .entry time { display:block; }
 .pager { justify-content:center; }
 @media(max-width:767px) {
-    .layout { grid-template-columns:minmax(0,1fr); }
-    .sections { display:flex; align-items:center; overflow-x:auto; scrollbar-width:none; }
-    .sections a { flex:none; white-space:nowrap; }
-    .passport,.block { padding:var(--hl-space-3); }
+    .profile-head, .block { padding: 12px; }
 }
 </style>

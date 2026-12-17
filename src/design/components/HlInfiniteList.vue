@@ -56,7 +56,7 @@ onBeforeUnmount(() => {
         >
             {{ props.loading ? '正在加载更多…' : '加载更多' }}
         </HlButton>
-        <span v-else class="hl-infinite__end hl-mono">END OF LINE · 到底站啦</span>
+        <span v-else class="hl-infinite__end">已加载全部内容</span>
     </div>
 </template>
 
@@ -81,13 +81,11 @@ onBeforeUnmount(() => {
     margin: 0;
     color: var(--hl-danger-text);
     font-size: var(--hl-text-sm);
-    font-weight: 700;
+    font-weight: 500;
 }
 
 .hl-infinite__end {
     font-size: var(--hl-text-xs);
-    font-weight: 700;
     color: var(--hl-ink-3);
-    letter-spacing: 0.06em;
 }
 </style>

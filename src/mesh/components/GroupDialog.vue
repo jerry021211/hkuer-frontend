@@ -58,10 +58,11 @@ async function act(type:'save'|'remove'|'close'|'leave',member?:string){
 </template>
 <style scoped>
 .team { display: grid; gap: var(--hl-space-3); overflow-wrap: anywhere; }
-.team p { margin: 0; white-space: pre-wrap; }
+.team strong { font-weight: 600; }
+.team p { line-height: 1.75; margin: 0; white-space: pre-wrap; }
 .row, .member, .team header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hl-space-2); }
 .member, .team header { justify-content: space-between; }
 .member { border-top: var(--hl-card-border); padding-top: var(--hl-space-2); }
 .member a { min-height: 44px; }
-.contact { background: var(--hl-course-soft); padding: var(--hl-space-3); border-radius: var(--hl-radius-md); }
+.contact { background: var(--hl-surface-sunken); padding: var(--hl-space-3); border-radius: var(--hl-radius-md); }
 </style>

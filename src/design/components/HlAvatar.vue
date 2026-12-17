@@ -39,15 +39,15 @@ const initials = computed(() => {
     flex-shrink: 0;
     border-radius: 50%;
     overflow: hidden;
-    border: var(--hl-sticker-border);
-    background: var(--hl-line-soft);
-    color: var(--hl-ink);
-    font-weight: 900;
+    border: 1px solid var(--hl-stroke);
+    background: var(--hl-surface-sunken);
+    color: var(--hl-ink-2);
+    font-weight: 600;
     line-height: 1;
 }
 
 .hl-avatar.is-verified {
-    box-shadow: 0 0 0 2px var(--hl-surface), 0 0 0 4px var(--hl-qa-fill);
+    border-color: var(--hl-accent);
 }
 
 .hl-avatar__img {

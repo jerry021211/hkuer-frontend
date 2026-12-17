@@ -24,12 +24,5 @@ const props = withDefaults(
 <style scoped>
 .hl-skeleton {
     background: var(--hl-surface-sunken);
-    animation: hl-skeleton-pulse 1.3s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .hl-skeleton {
-        animation: none;
-    }
 }
 </style>

@@ -55,16 +55,16 @@ function slide(step: number) {
 </template>
 <style scoped>
 .photo-gallery { min-width: 0; }
-.enlarge { position: relative; width: 100%; display: block; padding: 0; border: 0; background: var(--hl-surface-sunken); cursor: zoom-in; }
+.enlarge { overflow: hidden; border-radius: var(--hl-radius-md); position: relative; width: 100%; display: block; padding: 0; border: 0; background: var(--hl-surface-sunken); cursor: zoom-in; }
 .enlarge img { display: block; width: 100%; aspect-ratio: 16/10; object-fit: contain; }
-.enlarge span { position: absolute; bottom: var(--hl-space-2); right: var(--hl-space-2); padding: var(--hl-space-2); display: grid; place-items: center; border: var(--hl-sticker-border); border-radius: var(--hl-radius-pill); color: var(--hl-ink); background: var(--hl-surface); }
+.enlarge span { position: absolute; bottom: var(--hl-space-2); right: var(--hl-space-2); padding: var(--hl-space-2); display: grid; place-items: center; border: var(--hl-card-border); border-radius: var(--hl-radius-md); color: var(--hl-ink); background: var(--hl-surface); }
 .controls { display: flex; justify-content: center; gap: var(--hl-space-3); align-items: center; padding: var(--hl-space-2); }
 .controls button { min-width: 44px; }
-.photo-viewer { width: min(95vw, 90rem); max-height: 95dvh; margin: auto; padding: var(--hl-space-4); border: var(--hl-sticker-border); border-radius: var(--hl-radius-card); background: var(--hl-surface); color: var(--hl-ink); box-shadow: var(--hl-shadow-float); }
+.photo-viewer { width: min(95vw, 90rem); max-height: 95dvh; margin: auto; padding: var(--hl-space-4); border: var(--hl-card-border); border-radius: var(--hl-radius-tile); background: var(--hl-surface); color: var(--hl-ink); box-shadow: var(--hl-shadow-float); }
 .photo-viewer::backdrop { background: var(--hl-backdrop); }
 .photo-viewer[open] { display: grid; gap: var(--hl-space-3); }
 .photo-viewer header, .photo-viewer footer { display: flex; align-items: center; justify-content: space-between; gap: var(--hl-space-3); }
-.photo-viewer strong { min-width: 0; overflow-wrap: anywhere; }
+.photo-viewer strong { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .photo-viewer img { width: 100%; height: min(68dvh, 60rem); object-fit: contain; background: var(--hl-surface-sunken); border-radius: var(--hl-radius-md); }
 .photo-viewer footer { justify-content: center; }
 </style>

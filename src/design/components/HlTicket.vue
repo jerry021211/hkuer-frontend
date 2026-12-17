@@ -35,12 +35,10 @@ const props = withDefaults(
     flex-direction: column;
     overflow: hidden;
     border-radius: var(--hl-radius-card);
-    border: var(--hl-sticker-border);
+    border: var(--hl-card-border);
     background: var(--hl-surface);
     color: var(--hl-ink);
-    transition:
-        transform var(--hl-dur-press) var(--hl-ease-out),
-        box-shadow var(--hl-dur-press) var(--hl-ease-out);
+    transition: border-color var(--hl-dur-press);
 }
 
 .hl-ticket__body {
@@ -49,50 +47,21 @@ const props = withDefaults(
 }
 
 .hl-ticket__stub {
-    position: relative;
-    padding: var(--hl-space-3);
-    border-top: 2px dashed var(--hl-control-border);
-    background: var(--hl-surface-sunken);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-}
-
-.hl-ticket__stub::before,
-.hl-ticket__stub::after {
-    content: "";
-    position: absolute;
-    top: -8px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--hl-canvas);
-    border: var(--hl-sticker-border);
-}
-
-.hl-ticket__stub::before {
-    left: -8px;
-}
-
-.hl-ticket__stub::after {
-    right: -8px;
+    padding: 10px var(--hl-space-3);
+    border-top: 1px solid var(--hl-stroke);
+    color: var(--hl-ink-2);
+    font-size: var(--hl-text-sm);
 }
 
 .hl-ticket--interactive {
     cursor: pointer;
 }
 
-@media (hover: hover) {
-    .hl-ticket--interactive:hover {
-        transform: translate(-2px, -2px);
-        box-shadow: 4px 4px 0 var(--hl-line-fill);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .hl-ticket--interactive:hover {
-        transform: none;
-    }
+.hl-ticket--interactive:hover {
+    border-color: var(--hl-stroke-strong);
 }
 </style>

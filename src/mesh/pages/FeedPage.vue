@@ -2,8 +2,8 @@
 import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-    deterministicTilt, HlAvatar, HlButton, HlCard, HlChip, HlIcon, HlInfiniteList, HlInput,
-    HlSkeleton, HlState, HlTextarea, HlTicket, LINE_MAP, navigateWithTransition, toast, useBreakpoint
+    HlAvatar, HlButton, HlCard, HlChip, HlIcon, HlInfiniteList, HlInput, HlSelect,
+    HlSkeleton, HlState, HlTextarea, LINE_MAP, navigateWithTransition, toast, useBreakpoint
 } from '@/design'
 import { contentApi, type MeshPost, type HomeInfo } from '../api'
 import { courses, type Course } from '../course-api'
@@ -16,12 +16,11 @@ import QuickPkTile from '../components/QuickPkTile.vue'
 defineOptions({ name: 'FeedPage' })
 const route = useRoute()
 const router = useRouter()
-const { isWideDesktop } = useBreakpoint()
-// The shell caches a separate feed instance for each route path.
+const { isMobile } = useBreakpoint()
 const kind = route.meta.kind === 'job' ? 'job' : route.meta.kind === 'life' ? 'life' : 'qa'
 const routeTag = String(route.params.tag || '')
 const isHome = kind === 'qa' && !routeTag && route.path !== '/search'
-const title = routeTag ? '# ' + routeTag : LINE_MAP[kind].label + '广场'
+const title = routeTag ? '#' + routeTag : route.path === '/search' ? '搜索结果' : LINE_MAP[kind].label
 const search = ref(String(route.query.q || ''))
 const keyword = ref(search.value)
 const tag = ref(routeTag)
@@ -41,13 +40,16 @@ const pkError = ref('')
 const marketError = ref('')
 const draft = ref('')
 const publishing = ref(false)
-const tags = ['内推', 'CDS', '校招', '这课咋样', '选课', '秋招', '实习', 'AI', '美食', '应届生', '毕业', '深圳', '实习毕业', '港大']
+const expanded = ref(false)
+const tags = ['内推', '选课', '秋招', '实习', 'AI', '美食', 'CDS', '校招', '这课咋样', '应届生', '毕业', '深圳', '实习毕业', '港大']
 const categories = [
     ['', '全部'], ['求职经验', '经验分享'], ['找工作', '找工作'], ['内推', '内推机会'],
     ['招聘', '岗位信息'], ['简历', '简历互评'], ['行业资讯', '行业洞察']
 ] as const
 const regions = ['', '港岛', '九龙', '新界', '深圳', '薄扶林', '中环', '铜锣湾', '旺角', '尖沙咀', '红磡', '观塘', '沙田', '大埔', '将军澳', '荃湾', '屯门', '元朗']
+    .map(value => ({ value, label: value || '全部地区' }))
 const lifeTags = ['新生', '校园', '美食', '探店', '王者', '搭子', '周末', '锐评', '从夯到拉', '港大牙医', '港大医学院', '港大计算机']
+const filterTags = kind === 'life' ? lifeTags : routeTag ? [...new Set([routeTag, ...tags])] : tags
 const done = computed(() => !hasMore.value)
 let sequence = 0
 let homeSequence = 0
@@ -146,13 +148,20 @@ function doSearch() {
     if (kind === 'qa') router.push({ path: '/search', query: { q: search.value } })
     else { keyword.value = search.value; void load() }
 }
+function focusDraft() {
+    document.getElementById('quick-question')?.focus()
+}
+function collapse(event: MouseEvent) {
+    if (expanded.value && !draft.value && !(event.target as Element).closest('.ask')) expanded.value = false
+}
 async function quickPublish() {
-    if (!requireSession() || publishing.value) return
+    if (!draft.value.trim() || !requireSession() || publishing.value) return
     publishing.value = true
     try {
         await contentApi.create({ kind: 'qa', title: draft.value, content: '', tags: [tag.value || '港大'], images: [] })
         draft.value = ''
-        toast.success('叮！问题已发布')
+        expanded.value = false
+        toast.success('问题已发布')
         await load()
         await loadHome()
     } catch (e) { toast.error((e as Error).message) }
@@ -160,161 +169,194 @@ async function quickPublish() {
 }
 </script>
 <template>
-    <section class="square" :data-line="kind">
-        <div v-if="isHome" class="bento">
-            <PulseBoard class="pulse-slot" :home="home" @refresh="refreshHome" />
-            <HlState v-if="pkError" class="pk-slot" kind="error" title="选课 PK" :description="pkError" action-label="重试" @action="loadCourses" />
-            <QuickPkTile v-else class="pk-slot" :courses="deck" :loading="pkLoading" />
-            <HlCard class="mini-tile" line="qa" variant="tile" filled>
-                <h2>热门贴纸</h2>
-                <div class="wall">
-                    <RouterLink v-for="t in ['选课', '内推', '秋招', '美食']" :key="t" :to="'/tag/' + encodeURIComponent(t)">
-                        <HlChip line="qa" :tilt-seed="t" interactive>#{{ t }}</HlChip>
-                    </RouterLink>
-                </div>
-            </HlCard>
-            <HlCard class="mini-tile" line="market" variant="tile" filled>
-                <h2><RouterLink to="/marketplace">集市速递 →</RouterLink></h2>
-                <HlSkeleton v-if="marketLoading" height="3rem" />
-                <HlButton v-else-if="marketError" size="sm" @click="loadMarket">重试</HlButton>
-                <div v-else-if="tickets.length" class="tickets">
-                    <RouterLink v-for="item in tickets" :key="item.id" :to="'/marketplace/' + item.id">
-                        <HlTicket interactive><strong>{{ item.title }}</strong><span class="hl-mono">{{ item.price == null ? '面议' : 'HK$' + item.price }}</span></HlTicket>
-                    </RouterLink>
-                </div>
-                <p v-else>暂无闲置</p>
-            </HlCard>
-        </div>
-        <HlCard v-else :line="kind" variant="tile" filled class="line-hero">
-            <div><h1 class="hl-display">{{ title }}</h1><p>{{ LINE_MAP[kind].tagline }}</p></div>
-            <HlButton variant="primary" @click="create">＋ 发帖</HlButton>
-            <form @submit.prevent="doSearch">
-                <HlInput v-model="search" type="search" :placeholder="kind === 'job' ? '搜索公司、职位、标签…' : '搜索帖子、标签…'">
-                    <template #prefix><HlIcon name="search" /></template>
-                </HlInput>
-                <HlButton type="submit">搜索</HlButton>
-            </form>
-        </HlCard>
-        <div class="flow" :class="{ home: isHome }">
-            <div class="stream">
-                <HlCard v-if="isHome" line="qa" class="ask">
-                    <form @submit.prevent="quickPublish">
-                        <label for="quick-question"><HlIcon name="chat" /> 快速提问</label>
-                        <HlTextarea id="quick-question" v-model="draft" :rows="1" :maxlength="200" placeholder="分享你的想法、提问或求助…" @focus="requireSession" />
-                        <div class="ask-actions">
-                            <HlButton size="sm" icon-only variant="ghost" aria-label="上传图片提问" @click="create"><HlIcon name="image" /></HlButton>
-                            <span v-if="draft"># {{ tag || '港大' }}</span>
+    <section class="flow" :class="{ home: isHome }" :data-line="kind" @click.capture="collapse">
+        <div class="stream">
+            <template v-if="isHome">
+                <RouterLink v-if="isMobile && home?.announcements[0]" to="/announcements" class="latest">
+                    <HlIcon name="bell" :size="16" />
+                    <span>{{ home.announcements[0].title }}</span>
+                    <HlIcon name="chevronRight" :size="14" />
+                </RouterLink>
+                <HlCard class="ask" :class="{ expanded }" @click.self="focusDraft">
+                    <form @submit.prevent="quickPublish" @click.self="focusDraft">
+                        <HlTextarea id="quick-question" v-model="draft" :rows="expanded ? 3 : 1" :maxlength="200"
+                            placeholder="有问题？问问港大同学…" @focus="expanded = true" />
+                        <div v-if="expanded" class="ask-actions">
+                            <HlButton size="sm" variant="ghost" @click="create"><HlIcon name="image" :size="16" />上传图片</HlButton>
+                            <HlChip v-if="draft || tag">#{{ tag || '港大' }}</HlChip>
                             <HlButton size="sm" type="submit" variant="primary" :disabled="!draft.trim()" :loading="publishing">发布</HlButton>
                         </div>
+                        <HlButton v-else size="sm" @click="focusDraft">发布</HlButton>
                     </form>
                 </HlCard>
-                <div v-if="kind === 'job'" class="filters" aria-label="求职分类">
-                    <button v-for="[value, label] in categories" :key="value" :aria-pressed="category === value" @click="category = value">
+            </template>
+            <header v-else class="board-head">
+                <div><h1>{{ title }}</h1><p>{{ LINE_MAP[kind].tagline }}</p></div>
+                <HlButton variant="primary" @click="create">{{ kind === 'job' ? '发布求职' : kind === 'life' ? '发布动态' : '发帖' }}</HlButton>
+            </header>
+
+            <div class="toolbar" aria-label="筛选帖子">
+                <form v-if="!isHome" @submit.prevent="doSearch">
+                    <HlInput v-model="search" type="search" :placeholder="kind === 'job' ? '公司、职位、标签' : '帖子、标签'" />
+                    <HlButton type="submit" size="sm" icon-only aria-label="搜索"><HlIcon name="search" /></HlButton>
+                </form>
+                <template v-if="kind === 'job'">
+                    <button v-for="[value, label] in categories" :key="value" class="filter" :aria-pressed="category === value" @click="category = value">
                         <HlChip :active="category === value" interactive>{{ label }}</HlChip>
                     </button>
-                </div>
-                <div v-if="kind === 'life'" class="filters" aria-label="地区">
-                    <button v-for="r in regions" :key="r" :aria-pressed="region === r" @click="region = r">
-                        <HlChip :active="region === r" interactive>{{ r || '全部地区' }}</HlChip>
+                </template>
+                <template v-else>
+                    <HlSelect v-if="kind === 'life'" v-model="region" :options="regions" aria-label="地区" />
+                    <button class="filter" :aria-pressed="!tag" @click="tag = ''"><HlChip :active="!tag" interactive>全部</HlChip></button>
+                    <button v-for="t in filterTags" :key="t" class="filter" :aria-pressed="tag === t" @click="tag = tag === t ? '' : t">
+                        <HlChip :active="tag === t" interactive>{{ t }}</HlChip>
                     </button>
-                </div>
-                <div v-if="kind !== 'job'" class="filters" aria-label="标签">
-                    <button v-for="t in kind === 'life' ? lifeTags : tags" :key="t" :aria-pressed="tag === t" @click="tag = tag === t ? '' : t">
-                        <HlChip :active="tag === t" interactive>#{{ t }}</HlChip>
-                    </button>
-                </div>
-                <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="fetchPage(failedCursor)" />
-                <HlSkeleton v-if="loading && !posts.length" height="8rem" />
-                <HlState v-else-if="!posts.length && !error" :title="kind === 'qa' ? '暂无问题' : '暂无内容'" description="试试其他标签，或发布第一条内容"
-                    :action-label="kind === 'qa' ? '发布提问' : '发布内容'" @action="create" />
-                <div v-if="posts.length && kind === 'qa'" class="cards">
-                    <PostCard v-for="post in posts" :key="post.id" :post="post" @open="open" @changed="refresh" />
-                </div>
-                <div v-else-if="posts.length" class="cards" :class="{ photos: kind === 'life' }">
-                    <a v-for="post in posts" :key="post.id" :href="router.resolve(detailPath(post.id)).href" @click="openSlip($event, post.id)">
-                        <HlCard v-if="kind === 'job'" line="job" interactive class="offer">
-                            <span class="monogram hl-display">{{ (post.company || post.title).slice(0, 1) }}</span>
-                            <div class="slip-body">
-                                <HlChip line="job" variant="minibus">{{ post.category || '求职' }}</HlChip>
-                                <HlChip v-if="post.tags?.includes('内推') || post.category === '内推'" variant="sun" :tilt-seed="post.id">内推</HlChip>
-                                <h2>{{ post.title }}</h2>
-                                <div class="metadata"><HlChip v-for="(part, i) in [post.company, post.role, post.region].filter(Boolean)" :key="i" line="job" variant="soft">{{ part }}</HlChip></div>
-                                <div class="credit"><HlAvatar :size="24" :src="post.authorAvatar" :name="post.authorName" />{{ post.authorName }} <span>♥ {{ post.likeCount || 0 }}</span></div>
-                            </div>
-                        </HlCard>
-                        <HlCard v-else line="life" interactive class="polaroid" :style="{ '--tilt': deterministicTilt(post.id, 1.4) + 'deg' }">
-                            <div class="photo">
-                                <img v-if="post.images?.[0]" :src="post.images[0]" :alt="post.title" loading="lazy" />
-                                <HlIcon v-else name="sparkles" :size="40" />
-                                <HlChip variant="minibus" line="life">{{ post.category || '生活' }}</HlChip>
-                            </div>
-                            <div class="photo-meta"><span v-if="post.region">{{ post.region }}</span><HlChip v-if="post.rating != null" variant="sun">★ {{ post.rating.toFixed(1) }}</HlChip></div>
-                            <h2>{{ post.title }}</h2>
-                            <div class="credit"><HlAvatar :size="24" :src="post.authorAvatar" :name="post.authorName" />{{ post.authorName }} <span>♥ {{ post.likeCount || 0 }}</span></div>
-                        </HlCard>
-                    </a>
-                </div>
-                <HlInfiniteList v-if="posts.length && !error" :loading="loading" :done="done" @load="loadMore" />
+                </template>
             </div>
-            <MyStationPanel v-if="isHome && isWideDesktop && active" />
+
+            <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="fetchPage(failedCursor)" />
+            <HlSkeleton v-if="loading && !posts.length" height="8rem" />
+            <HlState v-else-if="!posts.length && !error" :title="kind === 'qa' ? '暂无问题' : '暂无内容'" description="试试其他标签，或发布第一条内容"
+                :action-label="kind === 'qa' ? '发布提问' : '发布内容'" @action="create" />
+            <div v-if="posts.length && kind === 'qa'" class="rows">
+                <PostCard v-for="post in posts" :key="post.id" :post="post" @open="open" @changed="refresh" />
+            </div>
+            <div v-else-if="posts.length" :class="kind === 'life' ? 'photos' : 'rows'">
+                <a v-for="post in posts" :key="post.id" :href="router.resolve(detailPath(post.id)).href" @click="openSlip($event, post.id)">
+                    <article :class="kind === 'job' ? 'offer' : 'photo-card'">
+                        <span v-if="kind === 'job'" class="monogram">{{ (post.company || post.title).slice(0, 1) }}</span>
+                        <div v-else class="photo">
+                            <img v-if="post.images?.[0]" :src="post.images[0]" :alt="post.title" loading="lazy" />
+                            <HlIcon v-else name="image" :size="28" />
+                        </div>
+                        <div class="summary">
+                            <h2>
+                                <span v-if="kind === 'job' && (post.tags?.includes('内推') || post.category === '内推')" class="referral">内推</span>
+                                {{ post.title }}
+                            </h2>
+                            <div v-if="kind === 'job'" class="metadata">{{ [post.company, post.role, post.region].filter(Boolean).join(' · ') || post.category }}</div>
+                            <div v-else class="metadata">
+                                {{ post.region || post.category || '生活' }}
+                                <span v-if="post.rating != null" class="rating">★ {{ post.rating.toFixed(1) }}</span>
+                            </div>
+                            <div class="credit">
+                                <HlAvatar :size="24" :src="post.authorAvatar" :name="post.authorName" />
+                                <span>{{ post.authorName }}</span>
+                                <HlIcon name="heart" :size="14" />{{ post.likeCount || 0 }}
+                            </div>
+                        </div>
+                    </article>
+                </a>
+            </div>
+            <HlInfiniteList v-if="posts.length && !error" :loading="loading" :done="done" @load="loadMore" />
         </div>
+
+        <aside v-if="isHome" class="sidebar">
+            <MyStationPanel v-if="!isMobile && active" />
+            <PulseBoard :home="home" @refresh="refreshHome" />
+            <HlState v-if="pkError" class="retry" kind="error" title="选课 PK" :description="pkError" action-label="重试" @action="loadCourses" />
+            <QuickPkTile v-else :courses="deck" :loading="pkLoading" />
+            <HlCard>
+                <header><h2>二手速递</h2><RouterLink to="/marketplace">更多 →</RouterLink></header>
+                <HlSkeleton v-if="marketLoading" height="40px" />
+                <HlButton v-else-if="marketError" size="sm" @click="loadMarket">重试</HlButton>
+                <div v-else-if="tickets.length" class="market">
+                    <RouterLink v-for="item in tickets" :key="item.id" :to="'/marketplace/' + item.id">
+                        <img v-if="item.images?.[0]" :src="item.images[0]" :alt="item.title" loading="lazy" />
+                        <span v-else class="placeholder"><HlIcon name="image" /></span>
+                        <span class="item-title">{{ item.title }}</span>
+                        <strong class="hl-numeric">{{ item.price == null ? '面议' : 'HK$' + item.price.toLocaleString('en-HK') }}</strong>
+                    </RouterLink>
+                </div>
+                <span v-else>暂无闲置</span>
+            </HlCard>
+            <HlCard>
+                <header><h2>热门标签</h2></header>
+                <div class="popular">
+                    <RouterLink v-for="t in tags.slice(0, 8)" :key="t" :to="'/tag/' + encodeURIComponent(t)">#{{ t }}</RouterLink>
+                </div>
+            </HlCard>
+            <footer>
+                <RouterLink to="/announcements">公告</RouterLink> ·
+                <RouterLink to="/about">关于</RouterLink> ·
+                <RouterLink to="/app-guide">App 指南</RouterLink> · © HKUmesh
+            </footer>
+        </aside>
     </section>
 </template>
+
 <style scoped>
-.square, .flow, .stream, .cards { display: grid; gap: var(--hl-space-4); min-width: 0; }
-.square { padding-bottom: var(--hl-space-4); }
-.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--hl-space-3); }
-.pulse-slot { grid-column: span 5; grid-row: span 2; }
-.pk-slot { grid-column: span 4; grid-row: span 2; }
-.mini-tile { grid-column: span 3; min-width: 0; padding: var(--hl-space-3); }
-.mini-tile h2 { margin: 0 0 var(--hl-space-2); font: 800 var(--hl-text-md) var(--hl-font-display); }
-.mini-tile p { margin: 0; font-size: var(--hl-text-sm); }
-.wall, .metadata, .credit, .photo-meta { display: flex; gap: var(--hl-space-2); align-items: center; flex-wrap: wrap; }
-.tickets { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--hl-space-1); }
-.tickets :deep(.hl-ticket) { border-radius: var(--hl-radius-sm); }
-.tickets :deep(.hl-ticket__body) { padding: var(--hl-space-2) var(--hl-space-1); }
-.tickets strong, .tickets span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--hl-text-xs); }
-.line-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--hl-space-4); }
-.line-hero h1 { margin: 0; font-size: var(--hl-text-3xl); overflow-wrap: anywhere; }
-.line-hero p { margin: var(--hl-space-1) 0 0; }
-.line-hero form { grid-column: 1/-1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hl-space-2); color: var(--hl-ink); }
-.ask { border: var(--hl-sticker-border); box-shadow: var(--hl-shadow-pop-sm); }
-.ask form { display: grid; gap: var(--hl-space-2); }
-.ask label, .ask-actions { display: flex; align-items: center; gap: var(--hl-space-2); }
-.ask label { font-weight: 800; }
-.ask textarea { min-height: 44px; }
-.ask-actions > :last-child { margin-inline-start: auto; }
-.filters { display: flex; gap: var(--hl-space-2); overflow-x: auto; padding: var(--hl-space-1); scrollbar-width: none; }
-.filters::-webkit-scrollbar, .bento::-webkit-scrollbar { display: none; }
-.filters button { border: 0; background: none; padding: 0; cursor: pointer; }
-.offer, .polaroid { border: var(--hl-sticker-border); box-shadow: var(--hl-shadow-pop-sm); }
-.cards > a, .slip-body { min-width: 0; overflow-wrap: anywhere; }
-.offer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--hl-space-4); align-items: start; }
-.monogram { display: grid; place-items: center; width: var(--hl-dock-height); aspect-ratio: 1; background: var(--hl-job-fill); color: var(--hl-job-on-fill); border: var(--hl-sticker-border); border-radius: var(--hl-radius-md); font-size: var(--hl-text-2xl); }
-.cards h2 { margin: var(--hl-space-2) 0; font-size: var(--hl-text-lg); }
-.slip-body > .hl-chip { margin-inline-start: var(--hl-space-2); }
-.metadata .hl-chip { white-space: normal; }
-.credit, .photo-meta { font-size: var(--hl-text-sm); color: var(--hl-ink-2); }
-.credit { margin-top: var(--hl-space-2); }
-.credit > span:last-child { margin-inline-start: auto; }
-.photos { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--hl-space-1); }
-.polaroid { height: 100%; padding: var(--hl-space-2); transform: rotate(var(--tilt)); border-radius: var(--hl-radius-sm); }
-.polaroid:hover, a:focus-visible .polaroid { transform: rotate(0); }
-.photo { display: grid; place-items: center; position: relative; aspect-ratio: 4/3; background: var(--hl-life-soft); color: var(--hl-life-text); }
-.photo img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
-.photo > .hl-minibus-tag { position: absolute; left: var(--hl-space-2); bottom: var(--hl-space-2); }
-.photo-meta { justify-content: space-between; margin-top: var(--hl-space-2); }
+.flow { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 24px; text-align: left; }
+.stream { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.board-head > div { min-width: 0; }
+.board-head h1, .board-head p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board-head h1 { font-size: 20px; font-weight: 600; }
+.board-head p { color: var(--hl-ink-3); font-size: var(--hl-text-sm); }
+.toolbar { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-block: 4px; }
+.toolbar::-webkit-scrollbar { display: none; }
+.toolbar > * { flex: none; }
+.toolbar form { display: flex; align-items: center; gap: 6px; }
+.toolbar .hl-input-wrap { width: 220px; min-height: 36px; padding: 0 10px; }
+.toolbar .hl-select { width: auto; height: 36px; padding: 0 10px; font-size: var(--hl-text-sm); }
+.toolbar :deep(.hl-input) { font-size: var(--hl-text-sm); }
+.filter { display: flex; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+@media (max-width: 639px) {
+    .toolbar .hl-input-wrap { width: 158px; }
+    .filter { min-height: 32px; }
+}
+.latest { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; background: var(--hl-surface); border: var(--hl-card-border); border-radius: var(--hl-radius-card); font-size: 13px; }
+.latest span, .item-title, .credit span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ask { padding: 10px 16px; }
+.ask form, .ask-actions { display: flex; align-items: center; gap: 8px; }
+.ask:not(.expanded) .hl-textarea { min-height: 0; height: 34px; padding: 5px 0; border: none !important; background: transparent !important; resize: none; overflow: hidden; }
+.ask.expanded form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ask.expanded { padding: 16px; }
+.ask-actions > :last-child { margin-left: auto; }
+.rows, .photo-card { overflow: hidden; background: var(--hl-surface); border: 1px solid var(--hl-stroke); border-radius: var(--hl-radius-card); }
+.rows > a { display: block; }
+.rows > :not(:last-child) { border-bottom: 1px solid var(--hl-stroke); }
+.offer { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 16px 20px; transition: background-color var(--hl-dur-press); }
+.offer:hover { background: var(--hl-surface-sunken); }
+.monogram, .photo, .placeholder { display: grid; place-items: center; background: var(--hl-surface-sunken); color: var(--hl-ink-2); }
+.monogram { height: 40px; border-radius: var(--hl-radius-md); font-size: 18px; font-weight: 600; }
+.summary h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; line-height: 1.45; margin: 0; }
+a:hover .summary h2 { color: var(--hl-accent-text); }
+.referral { display: inline-block; padding: 1px 7px; font-size: 12px; font-weight: 500; border-radius: var(--hl-radius-pill); color: var(--hl-accent-text); background: var(--hl-accent-soft); vertical-align: middle; }
+.metadata, .credit { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--hl-ink-2); overflow-wrap: anywhere; }
+.credit { color: var(--hl-ink-3); }
+.photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.photo-card { height: 100%; }
+.photo { aspect-ratio: 4 / 3; position: relative; }
+.photo img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.photo-card .summary { padding: 12px; }
+.photo-card h2 { min-height: 2.9em; }
+.rating { margin-left: auto; color: var(--hl-sun-text); }
+.sidebar { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 16px; max-height: calc(100dvh - 88px); overflow-y: auto; scrollbar-width: none; font-size: 13px; }
+.sidebar::-webkit-scrollbar { display: none; }
+.sidebar > * { flex: none; }
+.sidebar header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.sidebar h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.sidebar header a, .sidebar footer { color: var(--hl-ink-3); font-size: 12px; }
+.sidebar a:hover { color: var(--hl-accent-text); }
+.retry { padding: 16px; }
+.market { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.market a { display: flex; align-items: center; gap: 8px; }
+.market img, .placeholder { width: 40px; height: 40px; object-fit: cover; border-radius: var(--hl-radius-sm); }
+.market strong { font-weight: 500; }
+.popular { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--hl-ink-2); }
+@media (min-width: 1024px) {
+    .home { grid-template-columns: minmax(0, 1fr) 272px; }
+}
 @media (min-width: 1280px) {
-    .flow.home { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
+    .home { grid-template-columns: minmax(0, 1fr) 300px; }
 }
 @media (max-width: 1023.98px) {
-    .bento { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 86%; scroll-snap-type: x mandatory; overflow-x: auto; scrollbar-width: none; padding: var(--hl-space-1) var(--hl-space-2) var(--hl-space-2) var(--hl-space-1); }
-    .bento > * { grid-column: auto; grid-row: auto; scroll-snap-align: start; }
-    .wall a, .mini-tile h2 a, .filters button { min-height: 44px; display: inline-flex; align-items: center; }
-    .ask-actions .hl-btn { min-width: 44px; }
-    .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--hl-space-2); }
-}
-@media (prefers-reduced-motion: reduce) {
-    .polaroid { transform: none; }
+    .sidebar { display: none; }
+    .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .ask { padding: 6px 10px; }
+    .offer { gap: 10px; padding: 12px; }
+    .photo-card .summary { padding: 10px; }
+    .photo-card h2 { font-size: 14px; }
 }
 </style>

@@ -20,7 +20,6 @@ const failed = ref(false)
 
 <template>
     <div class="hl-image" :style="{ aspectRatio: props.ratio }">
-        <div v-if="!loaded && !failed" class="hl-image__skeleton" aria-hidden="true" />
         <div v-if="failed" class="hl-image__fallback">
             <HlIcon name="image" :size="22" />
         </div>
@@ -44,14 +43,7 @@ const failed = ref(false)
     overflow: hidden;
     border-radius: var(--hl-radius-md);
     background: var(--hl-surface-sunken);
-    border: 1.5px solid var(--hl-stroke);
-}
-
-.hl-image__skeleton {
-    position: absolute;
-    inset: 0;
-    background: var(--hl-surface-sunken);
-    animation: hl-skeleton-pulse 1.4s ease-in-out infinite;
+    border: 1px solid var(--hl-stroke);
 }
 
 .hl-image__el {

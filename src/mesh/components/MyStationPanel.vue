@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { CREATABLE_LINES, HlAvatar, HlBadge, HlButton, HlCard, HlChip, HlIcon, HlSkeleton } from '@/design'
+import { HlAvatar, HlBadge, HlButton, HlCard, HlSkeleton } from '@/design'
 import { authDialog, meshUser } from '../session'
 import { social, type Conversation, type Profile } from '../social-api'
 
@@ -24,53 +24,58 @@ watch(() => meshUser.value?.userId, (id, _, onCleanup) => {
 }, { immediate: true })
 </script>
 <template>
-    <aside class="station">
-        <HlCard variant="tile">
-            <h2 class="hl-display">My Station</h2>
-            <template v-if="meshUser">
-                <div class="passport">
-                    <RouterLink to="/profile/info" class="identity">
-                        <HlAvatar :src="meshUser.avatar" :name="meshUser.nickname" :verified="profile?.verifiedHku" />
-                        <span><small class="hl-mono">HKUer Passport</small><strong>{{ meshUser.nickname }}</strong></span>
-                        <HlChip v-if="profile?.verifiedHku" line="qa" variant="soft">HKU 认证</HlChip>
-                    </RouterLink>
-                    <RouterLink to="/profile/posts" class="stats">我的帖子 <b class="hl-mono">{{ profile?.stats?.posts ?? '→' }}</b></RouterLink>
-                </div>
+    <HlCard class="station">
+        <header>
+            <h2>我的</h2>
+            <RouterLink v-if="meshUser" to="/profile/info">主页 →</RouterLink>
+        </header>
+        <template v-if="meshUser">
+            <RouterLink to="/profile/info" class="identity">
+                <HlAvatar :size="40" :src="meshUser.avatar" :name="meshUser.nickname" />
+                <strong>{{ meshUser.nickname }}</strong>
+                <span v-if="profile?.verifiedHku" class="verified">HKU 认证</span>
+            </RouterLink>
+            <div class="stats hl-numeric">
+                <RouterLink to="/profile/posts"><strong>{{ profile?.stats?.posts ?? '—' }}</strong>帖子</RouterLink>
+                <span><strong>{{ profile?.stats?.likes ?? '—' }}</strong>获赞</span>
+                <RouterLink to="/profile/bookmarks"><strong>{{ profile?.favorites?.length ?? '—' }}</strong>收藏</RouterLink>
+            </div>
+            <HlSkeleton v-if="loading" height="32px" />
+            <p v-else-if="error" role="alert">{{ error }}</p>
+            <div v-else-if="recent.length" class="recent">
                 <h3>最近会话</h3>
-                <HlSkeleton v-if="loading" height="3rem" />
-                <p v-else-if="error" role="alert">{{ error }}</p>
-                <p v-else-if="!recent.length">暂无会话</p>
                 <RouterLink v-for="row in recent" :key="row.id" :to="'/chat/' + row.id" class="conversation">
-                    <HlAvatar :size="32" :src="row.peerAvatar" :name="row.peerName" />
-                    <span><strong>{{ row.peerName }}</strong><small>{{ row.lastMessage }}</small></span>
+                    <HlAvatar :size="24" :src="row.peerAvatar" :name="row.peerName" />
+                    <strong>{{ row.peerName }}</strong>
+                    <span>{{ row.lastMessage }}</span>
                     <HlBadge :count="row.unread" />
                 </RouterLink>
-                <nav aria-label="快速发布">
-                    <RouterLink v-for="line in CREATABLE_LINES" :key="line.key" :to="'/create/' + line.createKind">
-                        <HlChip :line="line.key" active interactive><HlIcon :name="line.icon" :size="14" />发{{ line.label }}</HlChip>
-                    </RouterLink>
-                </nav>
-            </template>
-            <template v-else>
-                <div class="guest"><HlIcon name="tram" :size="32" /><strong>登上 HKUmesh 叮叮车</strong></div>
-                <HlButton variant="primary" block @click="authDialog = 'login'">登录</HlButton>
-            </template>
-        </HlCard>
-    </aside>
+            </div>
+        </template>
+        <template v-else>
+            <p>登录后参与讨论、收藏帖子</p>
+            <HlButton variant="primary" block @click="authDialog = 'login'">登录 / 注册</HlButton>
+        </template>
+    </HlCard>
 </template>
+
 <style scoped>
-.station { align-self: start; position: sticky; top: calc(var(--hl-dock-height) + var(--hl-space-5)); min-width: 0; }
-.station h2 { font-size: var(--hl-text-xl); margin: 0 0 var(--hl-space-4); }
-.station h3 { font-size: var(--hl-text-sm); margin: var(--hl-space-4) 0 var(--hl-space-1); }
-.passport, .guest { background: linear-gradient(125deg, var(--hl-qa-soft), var(--hl-surface), var(--hl-course-soft)); padding: var(--hl-space-3); border: var(--hl-card-border); border-radius: var(--hl-radius-md); }
-.identity, .conversation, .guest, .stats { display: flex; align-items: center; gap: var(--hl-space-2); }
-.identity { flex-wrap: wrap; overflow-wrap: anywhere; }
-.identity span > strong, .conversation small { display: block; }
-.stats { margin-top: var(--hl-space-2); justify-content: space-between; }
-.station small, .station p, .stats { font-size: var(--hl-text-sm); color: var(--hl-ink-2); }
-.conversation { padding-block: var(--hl-space-2); border-bottom: var(--hl-card-border); }
-.conversation > span:nth-child(2) { min-width: 0; flex: 1; }
-.conversation small, .conversation strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.station nav { display: flex; flex-wrap: wrap; gap: var(--hl-space-2); margin-top: var(--hl-space-4); }
-.guest { color: var(--hl-qa-text); margin-bottom: var(--hl-space-4); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+h2 { margin: 0; font-size: 14px; font-weight: 600; }
+header a { font-size: var(--hl-text-xs); color: var(--hl-ink-3); }
+a:hover { color: var(--hl-accent-text); }
+.station { font-size: var(--hl-text-sm); }
+.identity, .conversation { display: flex; align-items: center; gap: 8px; }
+.identity strong, .conversation strong, .conversation > span:nth-child(3) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.identity strong { font-size: 15px; font-weight: 600; }
+.verified { flex: none; border-radius: var(--hl-radius-pill); padding: 1px 7px; font-size: 12px; color: var(--hl-accent-text); background: var(--hl-accent-soft); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; text-align: center; color: var(--hl-ink-3); font-size: 12px; }
+.stats > * + * { border-left: 1px solid var(--hl-stroke); }
+.stats strong { display: block; color: var(--hl-ink); font-size: 15px; font-weight: 600; }
+.recent { margin-top: 12px; padding-top: 10px; border-top: var(--hl-card-border); }
+h3 { margin: 0 0 4px; font-size: 13px; font-weight: 500; }
+.conversation { padding: 4px 0; }
+.conversation strong { max-width: 40%; font-weight: 500; }
+.conversation > span:nth-child(3) { flex: 1; color: var(--hl-ink-3); }
+p { color: var(--hl-ink-2); margin: 8px 0 12px; overflow-wrap: anywhere; }
 </style>

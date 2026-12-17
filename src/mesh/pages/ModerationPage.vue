@@ -87,7 +87,6 @@ onBeforeUnmount(() => { stop(); ++sequence; document.removeEventListener('visibi
         <HlState v-else-if="error && !state" kind="error" :description="error" action-label="重试" @action="load()" />
         <HlCard v-else-if="state" variant="tile" class="review-card">
             <header aria-live="polite">
-                <HlChip variant="minibus" line="qa">内容审核</HlChip>
                 <p class="post-name">{{ state.title }}</p>
                 <h1 class="hl-display">{{ copy[0] }}</h1><p>{{ copy[1] }}</p>
             </header>
@@ -140,17 +139,17 @@ onBeforeUnmount(() => { stop(); ++sequence; document.removeEventListener('visibi
     </section>
 </template>
 <style scoped>
-.review-page { max-width: 760px; margin-inline: auto; overflow-wrap: anywhere; }
+.review-page { text-align: left; max-width: 760px; margin-inline: auto; overflow-wrap: anywhere; }
 .review-card, .manual { display: grid; gap: var(--hl-space-4); min-width: 0; }
-.return-link, .controls a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.return-link, .controls a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
 .return-link { margin-bottom: var(--hl-space-2); }
-.review-card h1 { font-size: var(--hl-text-3xl); margin: var(--hl-space-2) 0; }
+.review-card h1 { font-size: 20px; margin: 4px 0; }
 .review-card h2 { font-size: var(--hl-text-lg); margin: 0; }
 .review-card p { margin: 0; }
 .review-card .post-name { margin-top: var(--hl-space-3); color: var(--hl-ink-2); }
 .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--hl-space-2); list-style: none; padding: 0; margin: var(--hl-space-2) 0; }
-.steps li { border-top: var(--hl-space-2) solid var(--hl-stroke); padding-top: var(--hl-space-2); font-weight: 700; font-size: var(--hl-text-sm); }
-.steps .done { border-color: var(--hl-qa-fill); }
+.steps li { border-top: 1px solid var(--hl-stroke); padding-top: var(--hl-space-2); font-weight: 500; font-size: var(--hl-text-sm); }
+.steps .done { border-color: var(--hl-accent); }
 .steps .current { border-color: var(--hl-sun); }
 .steps .blocked { border-color: var(--hl-danger); }
 .moderation-reason { display: grid; gap: var(--hl-space-2); padding: var(--hl-space-4); background: var(--hl-surface-sunken); border-radius: var(--hl-radius-md); white-space: pre-wrap; }
@@ -158,7 +157,8 @@ onBeforeUnmount(() => { stop(); ++sequence; document.removeEventListener('visibi
 .reason-keywords { list-style: none; margin: 0; padding: 0; }
 .reason-keywords li { min-width: 0; max-width: 100%; }
 .reason-keywords .hl-chip { white-space: normal; }
-.controls a { padding: var(--hl-space-1) var(--hl-space-3); border: var(--hl-sticker-border); border-radius: var(--hl-radius-pill); background: var(--hl-line-soft); color: var(--hl-line-text); }
+.controls a { padding: var(--hl-space-1) var(--hl-space-3); border: var(--hl-card-border); border-radius: var(--hl-radius-md); font-size: 14px; color: var(--hl-accent-text); }
+.controls { border-top: var(--hl-card-border); padding-top: 12px; }
 .note, .moderation-hint { color: var(--hl-ink-2); font-size: var(--hl-text-sm); }
 .manual { padding-top: var(--hl-space-4); border-top: var(--hl-card-border); }
 .manual pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; margin: 0; padding: var(--hl-space-3); background: var(--hl-surface-sunken); border-radius: var(--hl-radius-sm); font-family: var(--hl-font-mono); }

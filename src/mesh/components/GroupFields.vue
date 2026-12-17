@@ -48,9 +48,9 @@ function skillKey(event: KeyboardEvent) {
     </div>
 </template>
 <style scoped>
-.recruit, fieldset { display: grid; gap: var(--hl-space-3); min-width: 0; }
+.recruit, fieldset { display: grid; gap: var(--hl-space-4); min-width: 0; }
 fieldset { border: var(--hl-card-border); border-radius: var(--hl-radius-md); padding: var(--hl-space-3); margin: 0; }
-legend { font-size: var(--hl-text-sm); font-weight: 700; }
+legend { font-size: var(--hl-text-sm); font-weight: 500; }
 .skills { display: flex; flex-wrap: wrap; gap: var(--hl-space-2); }
 .skills button { background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; }
 .skill-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hl-space-2); }

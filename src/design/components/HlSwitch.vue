@@ -48,39 +48,37 @@ const emit = defineEmits<{
 
 .hl-switch__track {
     position: relative;
-    width: 48px;
-    height: 28px;
+    width: 40px;
+    height: 22px;
     padding: 0;
     border-radius: var(--hl-radius-pill);
-    border: var(--hl-sticker-border);
-    background: var(--hl-surface-sunken);
+    border: 0;
+    background: var(--hl-control-border);
     cursor: inherit;
     transition: background-color var(--hl-dur-state) var(--hl-ease-out);
 }
 
 .hl-switch__track.is-on {
-    background: var(--hl-line-fill);
+    background: var(--hl-accent);
 }
 
 .hl-switch__thumb {
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 21px;
-    height: 21px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: var(--hl-surface);
-    border: var(--hl-sticker-border);
-    transition: transform var(--hl-dur-state) var(--hl-ease-spring);
 }
 
 .hl-switch__track.is-on .hl-switch__thumb {
-    transform: translateX(20px);
+    left: 20px;
 }
 
 .hl-switch__label {
     font-size: var(--hl-text-sm);
-    font-weight: 700;
+    font-weight: 500;
     color: var(--hl-ink);
 }
 </style>

@@ -24,12 +24,12 @@ async function submit() {
 </script>
 <template>
     <HlButton size="sm" variant="ghost" @click="requireSession() && (open = true)"><HlIcon name="shield" :size="16" />举报</HlButton>
-    <HlSheet :open="open" title="举报内容" :closable="!busy" @close="open = false">
+    <HlSheet :open="open" title="举报内容" max-width="440px" :closable="!busy" @close="open = false">
         <HlField label="举报原因" for-id="report-reason" :counter="reason.length + ' / 500'">
             <HlTextarea id="report-reason" v-model="reason" :rows="4" :maxlength="500" placeholder="例如：垃圾广告、骚扰、违规内容…" />
         </HlField>
         <template #footer>
-            <HlButton :disabled="busy" @click="open = false">取消</HlButton>
+            <HlButton variant="secondary" :disabled="busy" @click="open = false">取消</HlButton>
             <HlButton variant="primary" :loading="busy" :disabled="!reason.trim()" @click="submit">提交举报</HlButton>
         </template>
     </HlSheet>

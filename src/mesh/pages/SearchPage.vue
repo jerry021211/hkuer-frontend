@@ -122,7 +122,7 @@ function search() {
         <HlState v-if="error" kind="error" :description="error" action-label="重试" @action="load" />
         <HlSkeleton v-else-if="loading" height="7rem" />
         <HlState v-else-if="!records.length" title="没有找到相关内容" description="试试其他关键词" />
-        <template v-else>
+        <div v-else class="list">
             <RouterLink v-for="r in records" :key="r.kind + r.id" :to="r.path">
                 <HlCard :line="r.kind" interactive>
                     <HlChip :line="r.kind" variant="minibus">{{ LINE_MAP[r.kind].label }}</HlChip>
@@ -130,7 +130,7 @@ function search() {
                     <p><template v-for="(p, i) in parts(r.description)" :key="i"><mark v-if="p.hit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></p>
                 </HlCard>
             </RouterLink>
-        </template>
+        </div>
         <nav v-if="pages > 1" aria-label="结果分页">
             <HlButton size="sm" :disabled="loading || page <= 1" @click="page--">上一页</HlButton>
             <span class="hl-mono">{{ page }} / {{ pages }}</span>
@@ -139,16 +139,18 @@ function search() {
     </section>
 </template>
 <style scoped>
-.results { display: grid; gap: var(--hl-space-4); min-width: 0; overflow-wrap: anywhere; }
+.results { max-width: 780px; margin: auto; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hl-space-4); min-width: 0; overflow-wrap: anywhere; }
 .query { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--hl-space-2); }
 .results h1, .results h2, .results p { margin: 0; }
-.results h1 { font-size: var(--hl-text-2xl); }
-.results h2 { font-size: var(--hl-text-lg); margin-block: var(--hl-space-2); }
-.results p { color: var(--hl-ink-2); }
+.results h1 { font-size: 20px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.results h2 { font-size: 16px; font-weight: 600; margin-block: var(--hl-space-2); }
+.results p { font-size: 14px; color: var(--hl-ink-2); }
 .results mark { background: var(--hl-sun-soft); color: var(--hl-ink); }
 .results .hl-segmented { justify-self: start; min-width: 0; }
 .results nav { display: flex; align-items: center; justify-content: center; gap: var(--hl-space-3); }
-@media (max-width: 1023.98px) {
-    .results :deep(.hl-segmented__item) { min-height: 44px; }
-}
+.list { overflow: hidden; border: var(--hl-card-border); border-radius: var(--hl-radius-card); background: var(--hl-surface); }
+.list > a { display: block; }
+.list > a + a { border-top: var(--hl-card-border); }
+.list .hl-card { border: 0; border-radius: 0; }
+.list a:hover h2 { color: var(--hl-accent-text); }
 </style>

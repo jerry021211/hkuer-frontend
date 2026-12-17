@@ -55,19 +55,24 @@ const emit = defineEmits<{
     width: 20px;
     height: 20px;
     border-radius: 6px;
-    border: var(--hl-sticker-border);
+    border: 1px solid var(--hl-control-border);
     background: var(--hl-surface);
-    color: var(--hl-line-on-fill);
+    color: var(--hl-on-primary);
     transition: background-color var(--hl-dur-press) var(--hl-ease-out);
 }
 
 .hl-checkbox__box.is-checked {
-    background: var(--hl-line-fill);
+    border-color: var(--hl-accent);
+    background: var(--hl-accent);
+}
+
+.hl-checkbox input:focus-visible + .hl-checkbox__box {
+    box-shadow: var(--hl-focus-ring);
 }
 
 .hl-checkbox__label {
     font-size: var(--hl-text-sm);
-    font-weight: 700;
+    font-weight: 500;
     color: var(--hl-ink);
 }
 </style>

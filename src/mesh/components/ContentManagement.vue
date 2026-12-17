@@ -33,5 +33,5 @@ async function remove() {
 </template>
 <style scoped>
 .manage-post { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hl-space-2); }
-.manage-post a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--hl-line-text); font-size: var(--hl-text-sm); font-weight: 700; }
+.manage-post a { display: inline-flex; align-items: center; min-height: 36px; color: var(--hl-accent-text); font-size: var(--hl-text-sm); font-weight: 500; }
 </style>
