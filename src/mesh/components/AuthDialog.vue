@@ -70,7 +70,7 @@ async function submit() {
 }
 </script>
 <template>
-    <HlSheet :open="!!authDialog" title="HKUmesh" max-width="384px" @close="authDialog = null">
+    <HlSheet :open="!!authDialog" title="HKUloop" max-width="384px" @close="authDialog = null">
         <HlSegmented :model-value="authDialog || 'login'" aria-label="账户操作"
             :options="[{ value: 'login', label: '登录' }, { value: 'register', label: '注册' }]"
             @update:model-value="authDialog = $event === 'register' ? 'register' : 'login'" />

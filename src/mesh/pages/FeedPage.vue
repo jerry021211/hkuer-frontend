@@ -279,7 +279,7 @@ async function quickPublish() {
             <footer>
                 <RouterLink to="/announcements">公告</RouterLink> ·
                 <RouterLink to="/about">关于</RouterLink> ·
-                <RouterLink to="/app-guide">App 指南</RouterLink> · © HKUmesh
+                <RouterLink to="/app-guide">App 指南</RouterLink> · © HKUloop
             </footer>
         </aside>
     </section>

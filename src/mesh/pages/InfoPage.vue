@@ -50,7 +50,7 @@ onMounted(load)
             <HlState v-else-if="!error" title="暂无公告" />
         </template>
         <template v-else-if="guide">
-            <header><h1 class="hl-display">移动版体验升级指南</h1><p>跟着黄色箭头，将 HKUmesh 添加到主屏幕。</p></header>
+            <header><h1 class="hl-display">移动版体验升级指南</h1><p>跟着指引，将 HKUloop 添加到主屏幕。</p></header>
             <div class="grid"><HlCard v-for="(step,i) in steps" :key="step[0]" class="panel">
                 <h2>{{ i + 1 }}. {{ step[0] }}</h2><p>{{ step[1] }}</p>
                 <img :src="'/guide/step'+(i+1)+'.png'" :alt="step[0]" loading="lazy" />
@@ -62,11 +62,11 @@ onMounted(load)
             <div class="actions"><HlButton @click="router.push('/home')">返回首页</HlButton><HlButton :variant="feedback.helpful?'sun':'secondary'" :aria-pressed="feedback.helpful" :loading="busy" @click="helpful"><HlIcon name="heart" />{{ feedback.helpful?'已标记有用':'有用' }} {{ feedback.count }}</HlButton></div>
         </template>
         <template v-else>
-            <header><h1 class="hl-display">关于 HKUmesh</h1><p>连接港大同学的校园社区，浏览器打开即用。</p></header>
+            <header><h1 class="hl-display">关于 HKUloop</h1><p>连接港大同学的校园社区（hkuloop.com），浏览器打开即用。</p></header>
             <HlCard class="panel"><p>选课、学习、求职与生活，校园里每天都有值得交流的问题。</p><p>课程评价不易查找，实习经验分散在群聊，想组队或寻找生活建议时也常常无从下手。我们希望把同学们分享的知识和经验集中起来，让有用的信息被更多人找到。</p><strong>让每一次分享，都能帮助到需要它的人。</strong></HlCard>
             <div class="grid"><HlCard v-for="feature in features" :key="feature[0]" class="panel"><h2>{{ feature[0] }}</h2><p>{{ feature[1] }}</p></HlCard></div>
             <HlCard class="panel"><h2>为什么不用微信群？</h2><p>群聊适合即时交流，社区则让内容长期保留。通过搜索、标签和收藏，过去的回答与经验也能持续帮助后来的人。</p></HlCard>
-            <HlCard class="panel"><h2>HKUer 社区</h2><p>港大学习、求职与生活交流平台。欢迎提出建议，也欢迎用你的经验帮助其他同学。</p><HlButton variant="primary" @click="router.push('/home')">开始使用 HKUmesh →</HlButton></HlCard>
+            <HlCard class="panel"><h2>HKUloop 社区声明</h2><p>HKUloop（hkuloop.com）是由港大同学自主建设和维护的非官方校园社区，与香港大学（The University of Hong Kong）无官方隶属关系（Unofficial HKU Student Community）。</p><p>欢迎提出建议，也欢迎用你的经验帮助其他同学。</p><HlButton variant="primary" @click="router.push('/home')">开始使用 HKUloop →</HlButton></HlCard>
         </template>
     </section>
 </template>

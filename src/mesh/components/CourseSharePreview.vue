@@ -66,7 +66,7 @@ async function generate() {
         ctx.fillRect(0, 0, 800, 1200)
         box(24, 20, 752, 1158, 16, token('surface'))
         ctx.drawImage(logo, 50, 44, 52, 52)
-        label('HKUmesh', 118, 82, '600 38px sans-serif')
+        label('HKUloop', 118, 82, '600 38px sans-serif')
         label(c.level === 'UG' ? '本科' : '硕士', 686, 78, '24px sans-serif', token('ink-2'))
         box(50, 116, 700, 1, 0, token('stroke'))
         label(c.code, 50, 182, '600 36px monospace', token('accent-text'))
@@ -92,7 +92,7 @@ async function generate() {
             wrap('“' + props.comment + '”', 76, 657, 648, 38, 4)
         }
         label(c.subject, 50, 875, '600 34px sans-serif', token('ink-2'))
-        label('来 HKUmesh', 50, 940, '600 42px sans-serif')
+        label('来 HKUloop', 50, 940, '600 42px sans-serif')
         label('查看课程评价', 50, 997, '600 42px sans-serif')
         label(location.host, 50, 1043, '26px sans-serif')
         box(50, 1100, 520, 2, 1, token('stroke'))

@@ -44,7 +44,7 @@ const pulseAnswers = ref(3906)
     <div class="hl-gallery">
         <section class="hl-gallery__hero">
             <div>
-                <h1 class="hl-display hl-gallery__title">HKUmesh · Campus Calm</h1>
+                <h1 class="hl-display hl-gallery__title">HKUloop · Campus Calm</h1>
                 <p class="hl-gallery__sub">浅色与深色模式下的社区组件预览</p>
             </div>
             <div class="hl-gallery__actions">

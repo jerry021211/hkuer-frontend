@@ -114,7 +114,7 @@ watch(
         </main>
 
         <footer v-if="!immersive && !isMobile && !['/home', '/login', '/register'].includes(route.path)" class="hl-footer">
-            <span>© {{ new Date().getFullYear() }} HKUmesh</span>
+            <span>© {{ new Date().getFullYear() }} HKUloop</span>
             <span class="hl-footer__links">
                 <RouterLink to="/announcements">公告</RouterLink>
                 <RouterLink to="/about">关于</RouterLink>

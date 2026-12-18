@@ -40,7 +40,7 @@ async function submit() {
     <HlCard variant="tile" class="reset-card">
         <h1 class="hl-display">忘记密码</h1>
         <p>通过注册邮箱重置密码</p>
-        <HlState v-if="done" title="密码已重置" description="使用新密码登录 HKUmesh" action-label="重新登录" @action="authDialog = 'login'" />
+        <HlState v-if="done" title="密码已重置" description="使用新密码登录 HKUloop" action-label="重新登录" @action="authDialog = 'login'" />
         <form v-else @submit.prevent="submit">
             <HlField label="邮箱" for-id="reset-email">
                 <HlInput id="reset-email" v-model="email" type="email" v-input-rules="sent ? { required: '', readonly: '' } : { required: '' }"

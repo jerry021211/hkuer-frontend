@@ -25,9 +25,9 @@ const isBoardPath = (path: string) =>
 <template>
     <header class="hl-tram-dock-wrap">
         <div class="hl-tram-dock">
-            <RouterLink to="/home" class="hl-brand" aria-label="HKUmesh 首页">
+            <RouterLink to="/home" class="hl-brand" aria-label="HKUloop 首页">
                 <span class="hl-brand__badge" aria-hidden="true">H</span>
-                HKUmesh
+                HKUloop
             </RouterLink>
 
             <nav class="hl-dock-nav" aria-label="版块导航">

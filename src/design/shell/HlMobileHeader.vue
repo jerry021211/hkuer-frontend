@@ -24,9 +24,9 @@ const showBoards = computed(() =>
 <template>
     <header class="hl-mobile-head">
         <div class="hl-mobile-head__bar">
-            <RouterLink to="/home" class="hl-brand" aria-label="HKUmesh 首页">
+            <RouterLink to="/home" class="hl-brand" aria-label="HKUloop 首页">
                 <span class="hl-brand__badge" aria-hidden="true">H</span>
-                HKUmesh
+                HKUloop
             </RouterLink>
             <div class="hl-mobile-head__actions">
                 <button type="button" class="hl-nav-action" aria-label="搜索" @click="emit('openSearch')">

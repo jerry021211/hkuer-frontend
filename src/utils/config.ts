@@ -1,7 +1,6 @@
 // API 基础配置
-// 开发环境使用空字符串，通过 Vite 代理转发到 http://localhost:9090
-// 生产环境需要设置为实际的后端 API 地址
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '' : '/hkuers')
+// 开发环境通过 Vite 代理转发 /java，生产环境由 Nginx 在同源域名（hkuloop.com）下转发 /java
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 // 响应数据结构
 export interface ApiResponse<T = any> {
     code: string
