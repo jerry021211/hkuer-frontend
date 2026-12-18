@@ -104,8 +104,8 @@ export async function getUserComments(
     keyword?: string
 ): Promise<UserCommentPageResponse> {
     const params = new URLSearchParams({
-        current: String(current),
-        size: String(size)
+        pageNo: String(current),
+        pageSize: String(size)
     })
     if (keyword) {
         params.append('keyword', keyword)

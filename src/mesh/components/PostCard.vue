@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { HlAvatar, HlButton, HlChip, HlConfirm, HlIcon, LINE_MAP, toast, type LineKey } from '@/design'
 import { contentApi, dateText, plainText, type MeshPost } from '../api'
+import { sanitizeHtml } from '@/utils/sanitize'
 import { requireSession, authDialog } from '../session'
 import ContentComments from './ContentComments.vue'
 import ReportAction from './ReportAction.vue'
@@ -102,7 +103,7 @@ async function share() {
                 <h2 v-else><button class="title" @click="open">{{ post.title }}</button></h2>
                 <HlButton v-if="post.locked" size="sm" @click="authDialog = 'login'">登录后查看完整内容与回答</HlButton>
                 <template v-else-if="detail">
-                    <div class="rich-content" v-html="post.content"></div>
+                    <div class="rich-content" v-html="sanitizeHtml(post.content)"></div>
                     <div v-if="post.images?.length" class="gallery">
                         <img v-for="url in post.images" :key="url" :src="url" alt="帖子图片" loading="lazy" />
                     </div>

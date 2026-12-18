@@ -172,9 +172,8 @@ function formatViews(views: number): string {
 
 // 从 HTML 中提取纯文本（去除标签）
 function stripHtml(html: string): string {
-  const tmp = document.createElement('div')
-  tmp.innerHTML = html
-  return tmp.textContent || tmp.innerText || ''
+  if (!html) return ''
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent || ''
 }
 
 // 获取置顶帖子列表

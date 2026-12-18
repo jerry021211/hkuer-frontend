@@ -7,23 +7,22 @@
   
   const router = useRouter()
   
-  const isSessionValid = checkStartupTimeout();
+  const initialRoute = router.resolve(window.location.pathname)
+  const isPublicInitialRoute = initialRoute.meta.requiresAuth === false
+  const isSessionValid = isPublicInitialRoute ? true : checkStartupTimeout();
   
-  if (!isSessionValid) {
-  console.log('App启动检测：离线时间过长');
-  
-  // ✅ 核心修复：如果判定离线超时，必须调用 logout 清除后端 Cookie
-  // 这里不需要 await，fire-and-forget 即可，主要是为了发请求给后端
-  logout().then(() => {
-    console.log('后端 Cookie 已清理');
-  });
-
-  // 同时也清理掉本地的时间记录（双重保险）
-  localStorage.removeItem('last_active_time');
-} else {
-  // 只有检查通过，才启动监控
-  useAutoLogout();
-}
+  if (isPublicInitialRoute) {
+    localStorage.removeItem('last_active_time');
+    useAutoLogout();
+  } else if (!isSessionValid) {
+    console.log('App启动检测：离线时间过长');
+    logout().then(() => {
+      console.log('后端 Cookie 已清理');
+    }).catch(() => {});
+    localStorage.removeItem('last_active_time');
+  } else {
+    useAutoLogout();
+  }
   
   /**
    * 应用启动时验证登录状态

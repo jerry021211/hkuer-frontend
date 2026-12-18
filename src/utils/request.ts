@@ -193,6 +193,7 @@ type TaggedRequestConfig = InternalAxiosRequestConfig & {
     _retry?: boolean
     _csrfRetry?: boolean
     _skipRefresh?: boolean
+    _skipRedirect?: boolean
     _requestStartedAt?: number
     _csrfTokenSent?: string
     _csrfTokenOverride?: string
@@ -217,8 +218,9 @@ request.interceptors.request.use(
         // and the short-lived HttpOnly access cookie is nearing or past expiration (0 idle traffic).
         if (!taggedConfig._retry && !taggedConfig._csrfRetry && !taggedConfig._skipRefresh && !isAuthExemptUrl(requestUrl) && shouldProactivelyRefresh()) {
             const isPublic = isPublicUrl(requestUrl)
+            const shouldRedirect = !isPublic && !taggedConfig._skipRedirect
             try {
-                await refreshToken(Date.now(), { redirectOnFailure: !isPublic })
+                await refreshToken(Date.now(), { redirectOnFailure: shouldRedirect })
             } catch (refreshError) {
                 if (!isPublic) {
                     return Promise.reject(refreshError)
@@ -572,7 +574,7 @@ request.interceptors.response.use(
         // code 可能是 'BANNED' 或 403999
         const codeStr = String(data.code)
         if (codeStr === 'BANNED' || codeStr === '403999') {
-            handleBannedUser()
+            handleBannedUser((response.config as TaggedRequestConfig)?._sessionGeneration)
             // 返回一个永不 resolve 的 Promise，阻止后续逻辑
             return new Promise(() => { })
         }
@@ -587,10 +589,12 @@ request.interceptors.response.use(
         return data.data
     },
     async (error: AxiosError<ApiResponse>) => {
-        // 如果请求被取消（因为用户已被封号），静默处理，不触发任何后续逻辑
-        if (axios.isCancel(error) || error.code === 'ERR_CANCELED' || isBanned) {
-            // 返回一个永不 resolve 的 Promise，阻止所有后续处理
+        // 仅在已封号时静默挂起，普通 AbortController 取消应正常 reject 以便调用方清理 loading 状态
+        if (isBanned) {
             return new Promise(() => { })
+        }
+        if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+            return Promise.reject(error)
         }
 
         const originalRequest = error.config as TaggedRequestConfig | undefined
@@ -642,14 +646,19 @@ request.interceptors.response.use(
                 })
             }
             const message = error.response?.data?.msg || error.response?.data?.message || error.message || '请求失败'
-            return Promise.reject(new Error(message))
+            return Promise.reject(Object.assign(new Error(message), {
+                status: error.response?.status,
+                code: String(error.response?.data?.code || error.response?.status || ''),
+                response: error.response,
+                data: error.response?.data
+            }))
         }
 
         // Retry once after refreshing when a protected endpoint returns HTTP 401.
         if (originalRequest && error.response?.status === 401 && !originalRequest._retry && !originalRequest._skipRefresh) {
             originalRequest._retry = true
             try {
-                await refreshToken(originalRequest._requestStartedAt ?? Date.now(), { redirectOnFailure: true })
+                await refreshToken(originalRequest._requestStartedAt ?? Date.now(), { redirectOnFailure: !originalRequest._skipRedirect })
                 return request(originalRequest)
             } catch (refreshError) {
                 return Promise.reject(refreshError)
@@ -667,7 +676,12 @@ request.interceptors.response.use(
             })
         }
         const message = error.response?.data?.msg || error.response?.data?.message || error.message || '请求失败'
-        return Promise.reject(new Error(message))
+        return Promise.reject(Object.assign(new Error(message), {
+            status: error.response?.status,
+            code: String(error.response?.data?.code || error.response?.status || ''),
+            response: error.response,
+            data: error.response?.data
+        }))
     }
 )
 

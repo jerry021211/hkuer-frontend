@@ -210,8 +210,8 @@ async function submitAppeal() {
                 <p>内容已保存，正在等待审核，请勿重复发布。</p>
                 <HlField label="申诉理由" for-id="composer-appeal"><HlTextarea id="composer-appeal" v-model="appeal" placeholder="说明申诉理由" /></HlField>
                 <HlButton :disabled="!appeal.trim()" @click="submitAppeal">提交申诉</HlButton>
-                <Payment pay-type="alipay" business-type="AD_POST_PUBLISH" :business-id="pendingId" button-text="支付发布费用" @success="router.push('/question/' + pendingId)" />
-                <RouterLink to="/user/history">查看我的帖子</RouterLink>
+                <Payment pay-type="alipay" business-type="AD_POST_PUBLISH" :business-id="pendingId" button-text="支付发布费用" @success="router.push((kind === 'job' ? '/jobs/' : kind === 'life' ? '/life/' : '/question/') + pendingId)" />
+                <RouterLink to="/profile/posts">查看我的帖子</RouterLink>
             </HlCard>
         </HlCard>
     </section>

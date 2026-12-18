@@ -64,9 +64,21 @@ async function load() {
         error.value = ''
     } catch (e) {
         if (request === sequence) error.value = (e as Error).message
+    } finally {
+        if (request === sequence) schedulePoll()
     }
 }
+function schedulePoll() {
+    clearTimeout(timer)
+    if (unmounted) return
+    timer = setTimeout(() => {
+        if (!unmounted && document.visibilityState === 'visible' && !busy.value) void load()
+        else if (!unmounted) schedulePoll()
+    }, 5000)
+}
+let unmounted = false
 watch([id, () => meshUser.value?.userId], () => {
+    clearTimeout(timer)
     messages.value = []
     conversations.value = []
     historyEnd.value = false
@@ -77,12 +89,7 @@ watch([id, () => meshUser.value?.userId], () => {
     error.value = ''
     void load()
 }, { immediate: true })
-onMounted(() => {
-    timer = setInterval(() => {
-        if (document.visibilityState === 'visible' && !busy.value) void load()
-    }, 5000)
-})
-onUnmounted(() => { ++sequence; clearInterval(timer) })
+onUnmounted(() => { unmounted = true; ++sequence; clearTimeout(timer) })
 
 async function earlier() {
     const first = messages.value[0], thread = id.value

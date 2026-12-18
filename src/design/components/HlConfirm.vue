@@ -27,10 +27,10 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <HlSheet :open="props.open" :title="props.title" max-width="420px" @close="emit('cancel')">
+    <HlSheet :open="props.open" :title="props.title" :closable="!props.loading" max-width="420px" @close="emit('cancel')">
         <p class="hl-confirm__msg">{{ props.message }}</p>
         <template #footer>
-            <HlButton variant="secondary" @click="emit('cancel')">{{ props.cancelLabel }}</HlButton>
+            <HlButton variant="secondary" :disabled="props.loading" @click="emit('cancel')">{{ props.cancelLabel }}</HlButton>
             <HlButton :variant="props.danger ? 'danger' : 'primary'" :loading="props.loading" @click="emit('confirm')">
                 {{ props.confirmLabel }}
             </HlButton>

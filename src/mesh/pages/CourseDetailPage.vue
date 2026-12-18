@@ -48,7 +48,8 @@ const tabs = [{ value: 'reviews', label: '评价' }, { value: 'materials', label
 const exams = [['midterm', '期中考'], ['finalExam', '期末考'], ['openBook', '开卷']] as const
 const materialCategories = [['','全部'],['pastpaper','历年考卷'],['slides','课件'],['openbook','开卷资料'],['notes','笔记'],['other','其他']] as const
 const filteredMaterials = computed(() => course.value?.materials.filter(m => !materialCategory.value || m.category===materialCategory.value) || [])
-const semesterYears = Array.from({length:4}, (_, i) => 2025-i)
+const currentAcademicYear = new Date().getFullYear()
+const semesterYears = Array.from({length:4}, (_, i) => currentAcademicYear - i)
 const semesters = semesterYears.flatMap(year => [`${year}-${year+1} Sem 2`, `${year}-${year+1} Sem 1`])
 const distribution = computed(() =>
     [5, 4, 3, 2, 1].map((score) => ({
@@ -102,13 +103,15 @@ async function submit(type: string) {
         busy.value = false
     }
 }
+let qaSequence = 0
 async function changeTab(value: string) {
     tab.value = value
     if (value === 'qa') {
+        const stamp = ++qaSequence
         try {
             const data = await contentApi.list({ kind: 'qa', courseId: id })
-            questions.value = data.records
-        } catch (e) { toast.error((e as Error).message) }
+            if (stamp === qaSequence) questions.value = data.records
+        } catch (e) { if (stamp === qaSequence) toast.error((e as Error).message) }
     }
 }
 async function joinGroup(groupId: string, enabled: boolean) {

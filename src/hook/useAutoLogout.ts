@@ -35,6 +35,7 @@ export function useAutoLogout() {
 
     const doLogout = async () => {
         if (route.path === '/login') return;
+        stopDetecting();
         console.log('⏳ 超时自动登出，正在请求后端清除Cookie...');
         try {
             // ✅ 核心修复：调用后端接口清除 HttpOnly Cookie
@@ -103,6 +104,7 @@ export function useAutoLogout() {
         (newPath) => {
             if (route.meta.requiresAuth === false || newPath === '/login' || newPath === '/register') {
                 stopDetecting();
+                localStorage.removeItem(LAST_ACTIVE_KEY);
             } else {
                 startDetecting();
             }

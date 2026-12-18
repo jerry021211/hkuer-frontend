@@ -18,7 +18,7 @@ import {
 import { getUserId } from '@/utils/auth'
 import { doLike, undoLike } from '@/api/like'
 import { doFavorite, undoFavorite } from '@/api/favorite'
-import '@wangeditor/editor/dist/css/style.css'
+import { sanitizeHtml } from '@/utils/sanitize'
 // @ts-ignore - Vue 3 setup component auto-export
 import CommentTree from './CommentTree.vue'
 import { getUserType } from '@/api/user'
@@ -266,7 +266,7 @@ onMounted(() => {
         </div>
         
         <div class="post-body">
-          <div class="content-text" v-html="post.content"></div>
+          <div class="content-text" v-html="sanitizeHtml(post.content)"></div>
         </div>
         
         <!-- 操作按钮 -->

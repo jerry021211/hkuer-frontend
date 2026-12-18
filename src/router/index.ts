@@ -31,6 +31,19 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     adminRoutes,
+    {
+      path: '/:pathMatch(.*)*',
+      component: () => import('@/mesh/MeshLayout.vue'),
+      meta: { requiresAuth: false, mesh: true },
+      children: [
+        {
+          path: '',
+          name: 'not-found',
+          component: () => import('@/mesh/pages/NotFoundPage.vue'),
+          meta: { requiresAuth: false, mesh: true }
+        }
+      ]
+    },
   ],
 })
 

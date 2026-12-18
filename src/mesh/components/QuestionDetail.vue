@@ -6,6 +6,7 @@ import {
     HlSheet, HlSkeleton, HlState, HlTextarea, toast
 } from '@/design'
 import { contentApi, dateText, type MeshPost, type MeshAnswer } from '../api'
+import { sanitizeHtml } from '@/utils/sanitize'
 import { requireSession, meshUser } from '../session'
 import ContentManagement from './ContentManagement.vue'
 import ReportAction from './ReportAction.vue'
@@ -138,7 +139,7 @@ async function act(answer: MeshAnswer, kind: 'like' | 'accept' | 'delete') {
                 <RouterLink v-for="tag in post.tags" :key="tag" :to="'/tag/' + encodeURIComponent(tag)"><HlChip line="qa" variant="soft" interactive>#{{ tag }}</HlChip></RouterLink>
             </div>
             <HlButton v-if="post.locked" size="sm" variant="secondary" @click="requireSession">登录后查看完整内容与回答</HlButton>
-            <div v-else-if="post.content" class="prose" v-html="post.content" />
+            <div v-else-if="post.content" class="prose" v-html="sanitizeHtml(post.content)" />
         </HlCard>
         <aside>
             <HlCard variant="tile" class="author">
@@ -180,7 +181,7 @@ async function act(answer: MeshAnswer, kind: 'like' | 'accept' | 'delete') {
                             <time :datetime="answer.createdAt">{{ dateText(answer.createdAt) }}</time>
                             <HlChip v-if="answer.accepted" line="qa" active class="accepted"><HlIcon name="check" :size="16" />已采纳</HlChip>
                         </div>
-                        <div class="prose" v-html="answer.content" />
+                        <div class="prose" v-html="sanitizeHtml(answer.content)" />
                         <div class="row actions">
                             <HlButton size="sm" variant="ghost" :aria-pressed="!!answer.liked" :disabled="!!answerBusy"
                                 @click="act(answer, 'like')">

@@ -19,7 +19,7 @@ onBeforeUnmount(stop)
 <template>
     <HlCard class="notices">
         <header><h2>公告</h2><RouterLink to="/announcements">全部 →</RouterLink></header>
-        <RouterLink v-for="item in home?.announcements.slice(0, 3)" :key="item.id" to="/announcements" class="notice">
+        <RouterLink v-for="item in home?.announcements.slice(0, 3)" :key="item.id" :to="'/announcements/' + item.id" class="notice">
             <time class="hl-mono" :datetime="item.createdAt">{{ item.createdAt.slice(5, 10) }}</time>
             <span>{{ item.title }}</span>
         </RouterLink>

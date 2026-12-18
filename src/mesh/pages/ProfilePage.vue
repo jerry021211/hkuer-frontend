@@ -83,7 +83,7 @@ async function load() {
         if(profile.value.own){profile.value.smoking ||= '不吸烟';profile.value.sleepSchedule ||= '早睡早起';profile.value.cleanliness ||= '比较爱干净';profile.value.occupation ||= '学生'}
         error.value = ''
     } catch (e) {
-        error.value = (e as Error).message
+        if (request === profileSequence) error.value = (e as Error).message
     }
 }
 watch(() => [route.path, meshUser.value?.userId], () => {

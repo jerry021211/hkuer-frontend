@@ -3,8 +3,8 @@ import { ref } from 'vue'
 export type HlTheme = 'light' | 'dark'
 
 const THEME_STORAGE_KEY = 'hl-theme'
-const LIGHT_THEME_COLOR = '#F5F6FB'
-const DARK_THEME_COLOR = '#0C101C'
+const LIGHT_THEME_COLOR = '#F6F7F8'
+const DARK_THEME_COLOR = '#0E1012'
 
 const readInitialTheme = (): HlTheme => {
     if (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark') {

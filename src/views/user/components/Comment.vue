@@ -59,7 +59,7 @@ async function loadList() {
     // 将后端返回的数据转换为组件需要的格式
     const items: CommentItem[] = response.list.map((item, index) => {
       // 使用 postId 和时间戳生成唯一标识
-      const id = item.postId || (Date.now() + index)
+      const id = Number(item.postId || 0) * 10000 + index
       
       return {
         ...item,

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { HlAvatar, HlButton, HlCard, HlChip, HlIcon, HlImage, HlSkeleton, HlStars, HlState, toast } from '@/design'
 import { contentApi, dateText, type MeshPost } from '../api'
+import { sanitizeHtml } from '@/utils/sanitize'
 import { requireSession, meshUser } from '../session'
 import ContentComments from './ContentComments.vue'
 import ContentManagement from './ContentManagement.vue'
@@ -21,9 +22,9 @@ const listPath = computed(() => job.value ? '/jobs' : '/life')
 const labels: Record<string, string> = { 求职经验: '经验分享', 内推: '内推机会', 招聘: '岗位信息', 简历: '简历互评', 行业资讯: '行业洞察' }
 const category = computed(() => labels[post.value?.category || ''] || post.value?.category || (job.value ? '求职' : '生活'))
 const body = computed(() => {
-    const doc = new DOMParser().parseFromString(post.value?.content || '', 'text/html')
+    const doc = new DOMParser().parseFromString(sanitizeHtml(post.value?.content || ''), 'text/html')
     doc.querySelectorAll('img').forEach(img => img.remove())
-    return doc.body.innerHTML
+    return sanitizeHtml(doc.body.innerHTML)
 })
 let sequence = 0
 async function load() {

@@ -18,11 +18,13 @@
     "build-mesh-only": "vite build --mode mesh"
   },
   "dependencies": {
+    "@types/dompurify": "^3.0.5",
     "@wangeditor/editor": "^5.1.23",
     "@wangeditor/editor-for-vue": "^5.1.12",
     "ant-design-vue": "^4.2.6",
     "axios": "^1.13.1",
     "compressorjs": "^1.2.1",
+    "dompurify": "^3.5.1",
     "jsencrypt": "^3.5.4",
     "normalize.css": "^8.0.1",
     "pinia": "^3.0.3",

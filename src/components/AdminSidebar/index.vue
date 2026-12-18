@@ -19,7 +19,6 @@ const menuItems: NavItem[] = [
   { icon: '◪', label: '举报处理', path: '/admin/reports' },
   { icon: '△', label: '申诉处理', path: '/admin/appeals' },
   { icon: '▦', label: '社区内容', path: '/admin/content' },
-  { icon: '⚙', label: 'Settings', path: '/admin/settings' },
 ]
 
 function isActive(path: string): boolean {

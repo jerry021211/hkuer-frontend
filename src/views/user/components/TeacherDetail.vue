@@ -136,9 +136,8 @@ function onPageChange(page: number, pageSize?: number) {
 }
 
 // --- 判断是否可删除 ---
-function canDelete(comment: TeacherComment): boolean {
-  if (isAdmin.value) return true
-  return comment.userId === currentUserId.value
+function canDelete(_comment: TeacherComment): boolean {
+  return false
 }
 
 // --- 格式化时间：YYYY-MM-DD HH:mm:ss ---

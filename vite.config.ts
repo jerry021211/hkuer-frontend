@@ -11,6 +11,17 @@ export default defineConfig(({mode}) => ({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@wangeditor')) return 'vendor-wangeditor'
+          if (id.includes('node_modules/ant-design-vue') || id.includes('node_modules/@ant-design')) return 'vendor-antd'
+          if (id.includes('node_modules/vue') || id.includes('node_modules/axios') || id.includes('node_modules/dompurify')) return 'vendor-core'
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/java': {

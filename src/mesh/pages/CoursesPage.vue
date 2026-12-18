@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { HlButton, HlCard, HlChip, HlCounter, HlInfiniteList, HlInput, HlSegmented, HlSelect, HlSkeleton, HlStars, HlState, navigateWithTransition, toast } from '@/design'
 import { courses, type Course } from '../course-api'
@@ -55,7 +55,10 @@ function resetList() {
     items.value = []
     void load()
 }
+const active = ref(true)
+let mounted = false
 watch([scope, sort, level, subject, () => meshUser.value?.userId], () => {
+    if (!active.value) return
     clearTimeout(timer)
     ++groupSequence
     selectedGroup.value = ''
@@ -64,12 +67,25 @@ watch([scope, sort, level, subject, () => meshUser.value?.userId], () => {
     else resetList()
 }, { immediate: true })
 watch([code, name], () => {
+    if (!active.value) return
     ++sequence
     loading.value = true
     clearTimeout(timer)
     timer = setTimeout(resetList, 250)
 })
-onBeforeUnmount(() => clearTimeout(timer))
+onActivated(() => {
+    active.value = true
+    if (mounted) {
+        if (scope.value === 'groups') void loadGroups()
+        else resetList()
+    }
+    mounted = true
+})
+onDeactivated(() => {
+    active.value = false
+    clearTimeout(timer)
+})
+onBeforeUnmount(() => { active.value = false; clearTimeout(timer) })
 onMounted(async () => {
     try { subjects.value = await courses.subjects() } catch (e) { toast.error((e as Error).message) }
 })

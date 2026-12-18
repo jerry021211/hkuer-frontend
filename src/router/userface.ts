@@ -23,7 +23,7 @@ const userHomeRoutes = {
             component: () => import("@/views/user/components/PostDetail.vue"),
         },
         {
-            path: "comment",
+            path: "comment/:page?",
             component: () => import("@/views/user/components/Comment.vue"),
         },
         {

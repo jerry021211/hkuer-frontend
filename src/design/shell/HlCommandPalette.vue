@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { contentApi, type MeshPost } from '@/mesh/api'
+import { contentApi, plainText, type MeshPost } from '@/mesh/api'
 import { courses, type Course } from '@/mesh/course-api'
 import { currentTheme, toggleTheme } from '../theme'
 import { LINE_MAP, type LineKey } from '../lines'
@@ -72,6 +72,9 @@ watch(
     () => props.open,
     (isOpen) => {
         if (!isOpen) {
+            if (debounceTimer) clearTimeout(debounceTimer)
+            ++requestSeq
+            loading.value = false
             query.value = ''
             courseHits.value = []
             postHits.value = []
@@ -100,7 +103,7 @@ onBeforeUnmount(() => {
             <HlInput
                 v-model="query"
                 placeholder="搜索帖子、课程、商品"
-                @keydown="($event.key === 'Enter') && submitFullSearch()"
+                @keydown="($event.key === 'Enter' && !$event.isComposing) && submitFullSearch()"
             >
                 <template #prefix>
                     <HlIcon name="search" :size="16" />
@@ -158,7 +161,7 @@ onBeforeUnmount(() => {
                         <HlChip :line="(post.kind in LINE_MAP ? post.kind : 'qa') as LineKey" variant="minibus">
                             {{ LINE_MAP[(post.kind in LINE_MAP ? post.kind : 'qa') as LineKey].label }}
                         </HlChip>
-                        <span class="hl-palette__text">{{ post.title || post.content }}</span>
+                        <span class="hl-palette__text">{{ post.title || plainText(post.content) }}</span>
                     </button>
                 </div>
 

@@ -60,7 +60,7 @@ export async function getTeacherInfo(teacherId: string): Promise<TeacherItem> {
 // 与后端分页返回字段一致：id, userId, nickname, avatar, content, createdAt
 
 export interface TeacherComment {
-    id: number
+    id: string
     userId: string
     nickname: string
     avatar: string
@@ -100,6 +100,6 @@ export async function addTeacherComment(teacherId: string, content: string): Pro
 /**
  * 删除教师评论
  */
-export async function deleteTeacherComment(commentId: number): Promise<string> {
-    return await api.post<string>(`/java/rating/comment/delete?commentId=${commentId}`)
+export async function deleteTeacherComment(commentId: string): Promise<string> {
+    return await api.post<string>(`/java/rating/comment/delete?commentId=${encodeURIComponent(commentId)}`)
 }
