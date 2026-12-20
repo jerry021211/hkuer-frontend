@@ -1,7 +1,10 @@
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<!-- Uploaded to: SVG Repo, www.svgrepo.com, Transformed by: SVG Repo Mixer Tools -->
-<svg width="210px" height="210px" viewBox="-1.6 -1.6 19.20 19.20" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="" stroke-width="0.00016" transform="rotate(0)">
-<g id="SVGRepo_bgCarrier" stroke-width="0"/>
-<g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round" stroke="#CCCCCC" stroke-width="3.2"> <path d="M0.0393066 10.1607L3.98955 14.1109C5.19911 15.3205 6.83963 16 8.55021 16C12.1123 16 15 13.1124 15 9.55026L15 2H13V6H11V0L9 2.38497e-08V6H7V1L5 1L4.99995 10.8787L2.16063 8.03934L0.0393066 10.1607Z" fill="#3673f0"/> </g>
-<g id="SVGRepo_iconCarrier"> <path d="M0.0393066 10.1607L3.98955 14.1109C5.19911 15.3205 6.83963 16 8.55021 16C12.1123 16 15 13.1124 15 9.55026L15 2H13V6H11V0L9 2.38497e-08V6H7V1L5 1L4.99995 10.8787L2.16063 8.03934L0.0393066 10.1607Z" fill="#3673f0"/> </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="jade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0E8A68"/>
+      <stop offset="100%" stop-color="#096B50"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#jade)"/>
+  <path fill="#FFFFFF" d="M17.5 16h8v12.2h13V16h8v32h-8V35.8h-13V48h-8V16z"/>
+</svg>
