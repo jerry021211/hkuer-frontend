@@ -21,6 +21,19 @@ const emit = defineEmits<{
 }>()
 
 const lockKey = Symbol('hl-sheet')
+let backdropPointerDown = false
+
+const onBackdropPointerDown = (event: PointerEvent) => {
+    backdropPointerDown = event.target === event.currentTarget
+}
+
+const onBackdropClick = () => {
+    const shouldClose = backdropPointerDown && props.closable
+    backdropPointerDown = false
+    if (shouldClose) {
+        emit('close')
+    }
+}
 
 const onKeydown = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && props.closable && props.open) {
@@ -33,9 +46,11 @@ watch(
     (isOpen) => {
         if (typeof window === 'undefined') return
         if (isOpen) {
+            backdropPointerDown = false
             lockDialog(lockKey)
             window.addEventListener('keydown', onKeydown)
         } else {
+            backdropPointerDown = false
             unlockDialog(lockKey)
             window.removeEventListener('keydown', onKeydown)
         }
@@ -57,7 +72,8 @@ onBeforeUnmount(() => {
             v-if="props.open"
             class="hl-layer hl-sheet-backdrop"
             role="presentation"
-            @click.self="props.closable && emit('close')"
+            @pointerdown="onBackdropPointerDown"
+            @click.self="onBackdropClick"
         >
             <section
                 class="hl-sheet"
