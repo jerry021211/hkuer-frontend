@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { HlAvatar, HlBadge, HlButton, HlCard, HlSkeleton } from '@/design'
+import { HlAvatar, HlBadge, HlButton, HlCard, HlIcon, HlSkeleton } from '@/design'
 import { authDialog, meshUser } from '../session'
 import { social, type Conversation, type Profile } from '../social-api'
 
@@ -40,6 +40,11 @@ watch(() => meshUser.value?.userId, (id, _, onCleanup) => {
                 <span><strong>{{ profile?.stats?.likes ?? '—' }}</strong>获赞</span>
                 <RouterLink to="/profile/bookmarks"><strong>{{ profile?.favorites?.length ?? '—' }}</strong>收藏</RouterLink>
             </div>
+            <RouterLink v-if="meshUser.usertype === 1" to="/admin" class="admin-entry">
+                <HlIcon name="shield" :size="15" />
+                <span>进入管理后台</span>
+                <HlIcon name="chevronRight" :size="14" class="admin-entry__arrow" />
+            </RouterLink>
             <HlSkeleton v-if="loading" height="32px" />
             <p v-else-if="error" role="alert">{{ error }}</p>
             <div v-else-if="recent.length" class="recent">
@@ -72,6 +77,9 @@ a:hover { color: var(--hl-accent-text); }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; text-align: center; color: var(--hl-ink-3); font-size: 12px; }
 .stats > * + * { border-left: 1px solid var(--hl-stroke); }
 .stats strong { display: block; color: var(--hl-ink); font-size: 15px; font-weight: 600; }
+.admin-entry { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding: 8px 10px; border-radius: var(--hl-radius-md); background: var(--hl-accent-soft); color: var(--hl-accent-text); font-size: 13px; font-weight: 500; }
+.admin-entry:hover { filter: brightness(0.97); color: var(--hl-accent-text); }
+.admin-entry__arrow { margin-left: auto; }
 .recent { margin-top: 12px; padding-top: 10px; border-top: var(--hl-card-border); }
 h3 { margin: 0 0 4px; font-size: 13px; font-weight: 500; }
 .conversation { padding: 4px 0; }

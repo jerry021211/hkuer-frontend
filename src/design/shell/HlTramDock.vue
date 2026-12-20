@@ -72,6 +72,15 @@ const isBoardPath = (path: string) =>
                 >
                     <HlIcon :name="currentTheme === 'dark' ? 'sun' : 'moon'" :size="20" />
                 </button>
+                <RouterLink
+                    v-if="meshUser?.usertype === 1"
+                    to="/admin"
+                    class="hl-nav-action hl-dock-admin"
+                    aria-label="管理后台"
+                    title="管理后台"
+                >
+                    <HlIcon name="shield" :size="19" />
+                </RouterLink>
                 <RouterLink v-if="meshUser" to="/profile/info" class="hl-dock-avatar" aria-label="个人主页">
                     <HlAvatar :src="meshUser.avatar" :name="meshUser.nickname" :size="32" />
                 </RouterLink>

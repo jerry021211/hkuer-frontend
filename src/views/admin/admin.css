@@ -1,0 +1,238 @@
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  text-align: left;
+}
+
+.admin-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-page__title {
+  margin: 0;
+  font-size: var(--hl-text-2xl);
+  font-weight: 600;
+  color: var(--hl-ink);
+  letter-spacing: -0.01em;
+}
+
+.admin-page__sub {
+  margin: 4px 0 0;
+  font-size: var(--hl-text-sm);
+  color: var(--hl-ink-3);
+}
+
+.admin-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-toolbar__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-table-card {
+  background: var(--hl-surface);
+  border: 1px solid var(--hl-stroke);
+  border-radius: var(--hl-radius-card);
+  overflow: hidden;
+}
+
+.admin-table-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--hl-stroke);
+}
+
+.admin-table-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hl-ink);
+}
+
+.admin-table-card__meta {
+  font-size: var(--hl-text-sm);
+  color: var(--hl-ink-3);
+}
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--hl-text-sm);
+}
+
+.admin-table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hl-ink-3);
+  background: var(--hl-surface-sunken);
+  border-bottom: 1px solid var(--hl-stroke);
+  white-space: nowrap;
+}
+
+.admin-table td {
+  padding: 12px 14px;
+  color: var(--hl-ink-2);
+  border-bottom: 1px solid var(--hl-stroke);
+  vertical-align: middle;
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-table tbody tr:hover {
+  background: color-mix(in srgb, var(--hl-surface-sunken) 55%, transparent);
+}
+
+.admin-cell-primary {
+  font-weight: 500;
+  color: var(--hl-ink);
+}
+
+.admin-cell-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--hl-ink-3);
+}
+
+.admin-cell-mono {
+  font-family: var(--hl-font-mono);
+  font-size: 12px;
+  color: var(--hl-ink-3);
+}
+
+.admin-cell-ellipsis {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.admin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--hl-radius-pill);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.admin-pill--ok {
+  background: var(--hl-accent-soft);
+  color: var(--hl-accent-text);
+}
+
+.admin-pill--warn {
+  background: var(--hl-sun-soft);
+  color: var(--hl-sun-text);
+}
+
+.admin-pill--danger {
+  background: var(--hl-danger-soft);
+  color: var(--hl-danger-text);
+}
+
+.admin-pill--neutral {
+  background: var(--hl-surface-sunken);
+  color: var(--hl-ink-2);
+}
+
+.admin-kv {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--hl-radius-md);
+  background: var(--hl-surface-sunken);
+  margin-bottom: 16px;
+}
+
+.admin-kv__row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 8px;
+  font-size: var(--hl-text-sm);
+}
+
+.admin-kv__label {
+  color: var(--hl-ink-3);
+}
+
+.admin-kv__val {
+  color: var(--hl-ink);
+  overflow-wrap: anywhere;
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--hl-accent-text);
+  font-size: var(--hl-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.admin-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 639.98px) {
+  .admin-form__row {
+    grid-template-columns: 1fr;
+  }
+}

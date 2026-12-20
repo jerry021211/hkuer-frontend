@@ -51,7 +51,14 @@ const paths: Record<string, string> = {
     mapPin: 'M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
     pause: 'M8 5h3v14H8ZM13 5h3v14h-3Z',
     play: 'm7 5 12 7-12 7V5Z',
-    zap: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z'
+    zap: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    flag: 'M4 21V4h13l-2.5 5L17 14H4',
+    clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2',
+    layout: 'M3 3h7v9H3ZM14 3h7v5h-7ZM14 12h7v9h-7ZM3 16h7v5H3Z',
+    checkCircle: 'M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14.01l-3-3',
+    externalLink: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+    refresh: 'M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5'
 }
 </script>
 

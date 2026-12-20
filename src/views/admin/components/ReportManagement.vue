@@ -1,1104 +1,415 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
-  getReportCount,
+  HlButton,
+  HlCheckbox,
+  HlField,
+  HlIcon,
+  HlInput,
+  HlSegmented,
+  HlSelect,
+  HlSheet,
+  HlSkeleton,
+  HlState,
+  HlTextarea,
+  toast
+} from '@/design'
+import {
+  formatAdminTime,
   getPendingReportCount,
-  getPendingReports,
+  getReportCount,
+  getReportList,
   handleReport,
+  resolvePostDetailPath,
   type ReportInfo
 } from '@/api/console'
+import AdminPagination from './AdminPagination.vue'
+import { refreshAdminBadges } from '../adminState'
 
-// 统计数据
-const totalReportCount = ref(0)
-const pendingReportCount = ref(0)
+const totalCount = ref(0)
+const pendingCount = ref(0)
 
-// 分页参数
-const currentPage = ref(1)
-const pageSize = ref(10)
+const statusTab = ref('0')
+const targetTypeFilter = ref('')
+const page = ref(1)
+const pageSize = 10
 const total = ref(0)
-const totalPages = ref(0)
-
-// 举报列表
-const reportList = ref<ReportInfo[]>([])
+const reports = ref<ReportInfo[]>([])
 const loading = ref(false)
 
-// 处理模态框状态
-const showModal = ref(false)
-const modalReport = ref<ReportInfo | null>(null)
-const handleStatus = ref<1 | 2>(1) // 1=已处罚/有效, 2=已驳回/无效
+const handleOpen = ref(false)
+const activeReport = ref<ReportInfo | null>(null)
+const handleStatus = ref<'1' | '2'>('1')
 const handleNote = ref('')
-const actionLoading = ref(false)
+const hideTarget = ref(true)
+const enableMute = ref(false)
+const muteDays = ref('3')
+const submitting = ref(false)
 
-// 详情模态框状态
-const showDetailModal = ref(false)
-const detailReport = ref<ReportInfo | null>(null)
-const detailType = ref<'reason' | 'detail'>('reason') // reason=举报理由, detail=详细描述
+const STATUS_TABS = computed(() => [
+  { value: '0', label: '待处理', badge: pendingCount.value || undefined },
+  { value: '1', label: '已处罚' },
+  { value: '2', label: '已驳回' },
+  { value: 'all', label: '全部' }
+])
 
-// 获取统计数据
-async function fetchCounts() {
-  const [totalCount, pendingCount] = await Promise.all([
-    getReportCount(),
-    getPendingReportCount()
-  ])
-  totalReportCount.value = totalCount
-  pendingReportCount.value = pendingCount
+const TARGET_TYPE_OPTIONS = [
+  { value: '', label: '全部目标类型' },
+  { value: 'POST', label: '帖子' },
+  { value: 'COMMENT', label: '评论' },
+  { value: 'ANSWER', label: '问答回答' },
+  { value: 'COURSE_REVIEW', label: '课程评价' },
+  { value: 'COURSE_MATERIAL', label: '课程资料' },
+  { value: 'USER', label: '用户' }
+]
+
+const TARGET_LABELS: Record<string, string> = {
+  POST: '帖子',
+  COMMENT: '评论',
+  ANSWER: '回答',
+  COURSE_REVIEW: '课程评价',
+  COURSE_MATERIAL: '课程资料',
+  USER: '用户'
 }
 
-// 获取举报列表
-async function fetchReports() {
+const canHideActive = computed(() =>
+  !!activeReport.value && activeReport.value.targetType !== 'USER'
+)
+
+function statusBadge(status: number) {
+  if (status === 0) return { label: '待处理', cls: 'admin-pill--warn' }
+  if (status === 1) return { label: '有效已处置', cls: 'admin-pill--ok' }
+  return { label: '已驳回', cls: 'admin-pill--neutral' }
+}
+
+function targetLink(report: ReportInfo): string | null {
+  if (report.targetType === 'POST') {
+    return resolvePostDetailPath(report.targetId, report.targetKind)
+  }
+  if (report.targetType === 'USER') {
+    return `/u/${report.targetId}`
+  }
+  return null
+}
+
+async function fetchCounts() {
+  const [all, pending] = await Promise.all([getReportCount(), getPendingReportCount()])
+  totalCount.value = all
+  pendingCount.value = pending
+}
+
+async function fetchList() {
   loading.value = true
   try {
-    const result = await getPendingReports({
-      page: currentPage.value,
-      size: pageSize.value
+    const res = await getReportList({
+      page: page.value,
+      size: pageSize,
+      status: statusTab.value === 'all' ? null : Number(statusTab.value),
+      targetType: targetTypeFilter.value || null
     })
-    reportList.value = result.records
-    total.value = result.total
-    totalPages.value = result.pages
-  } catch (error: any) {
-    console.error('获取举报列表失败:', error)
-    reportList.value = []
+    reports.value = res.records || []
+    total.value = res.total || 0
+  } catch (e) {
+    toast.error((e as Error).message || '加载举报列表失败')
+    reports.value = []
     total.value = 0
-    totalPages.value = 0
   } finally {
     loading.value = false
   }
 }
 
-// 切换页码
-function handlePageChange(page: number) {
-  currentPage.value = page
-  fetchReports()
+watch([statusTab, targetTypeFilter], () => {
+  page.value = 1
+  fetchList()
+})
+
+function onPageChange(next: number) {
+  page.value = next
+  fetchList()
 }
 
-// 获取分页数字数组
-function getPageNumbers(): number[] {
-  const pages: number[] = []
-  const maxVisible = 7
-  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2))
-  let end = Math.min(totalPages.value, start + maxVisible - 1)
-
-  if (end - start < maxVisible - 1) {
-    start = Math.max(1, end - maxVisible + 1)
-  }
-
-  for (let i = start; i <= end; i++) {
-    pages.push(i)
-  }
-  return pages
-}
-
-// 格式化时间
-function formatTime(time: string | null): string {
-  if (!time) return '-'
-  return new Date(time).toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
-// 获取举报目标类型标签
-function getTargetTypeLabel(type: string): string {
-  switch (type) {
-    case 'POST': return '帖子'
-    case 'COMMENT': return '评论'
-    case 'ANSWER': return '回答'
-    case 'COURSE_REVIEW': return '课程评价'
-    case 'COURSE_MATERIAL': return '课程资料'
-    case 'USER': return '用户'
-    default: return type
-  }
-}
-
-// 点击帖子跳转到帖子详情
-function openPost(report: ReportInfo) {
-  if (report.targetType === 'POST') {
-    window.open(`/user/post/${report.targetId}`, '_blank')
-  }
-}
-
-// 打开详情模态框
-function openDetailModal(report: ReportInfo, type: 'reason' | 'detail') {
-  detailReport.value = report
-  detailType.value = type
-  showDetailModal.value = true
-}
-
-// 关闭详情模态框
-function closeDetailModal() {
-  showDetailModal.value = false
-  detailReport.value = null
-}
-
-// 打开处理模态框
 function openModal(report: ReportInfo) {
-  modalReport.value = report
-  handleStatus.value = 1
+  activeReport.value = report
+  handleStatus.value = '1'
   handleNote.value = ''
-  showModal.value = true
+  hideTarget.value = report.targetType !== 'USER'
+  enableMute.value = false
+  muteDays.value = '3'
+  handleOpen.value = true
 }
 
-// 关闭处理模态框
-function closeModal() {
-  showModal.value = false
-  modalReport.value = null
-  handleNote.value = ''
-}
-
-// 确认处理
-async function confirmHandle() {
-  if (!modalReport.value) return
-  actionLoading.value = true
+async function submitHandle() {
+  if (!activeReport.value || submitting.value) return
+  const daysNum = enableMute.value ? Number(muteDays.value) : null
+  if (handleStatus.value === '1' && enableMute.value && (!daysNum || daysNum < 1 || daysNum > 3650)) {
+    toast.error('禁言天数须在 1 至 3650 之间')
+    return
+  }
+  submitting.value = true
   try {
     const msg = await handleReport({
-      reportId: String(modalReport.value.id),
-      status: handleStatus.value,
-      handleNote: handleNote.value
+      reportId: String(activeReport.value.id),
+      status: Number(handleStatus.value),
+      handleNote: handleNote.value.trim(),
+      hideTarget: handleStatus.value === '1' && canHideActive.value ? hideTarget.value : false,
+      muteDays: handleStatus.value === '1' && enableMute.value ? daysNum : null
     })
-    alert(msg || '处理成功')
-    closeModal()
-    // 刷新列表和计数
-    await Promise.all([fetchReports(), fetchCounts()])
-  } catch (error: any) {
-    alert(error.message || '处理失败')
+    toast.success(msg || '举报已处理')
+    handleOpen.value = false
+    await Promise.all([fetchCounts(), fetchList(), refreshAdminBadges()])
+  } catch (e) {
+    toast.error((e as Error).message || '处理举报失败')
   } finally {
-    actionLoading.value = false
+    submitting.value = false
   }
 }
 
 onMounted(() => {
   fetchCounts()
-  fetchReports()
+  fetchList()
 })
 </script>
 
 <template>
-  <div class="report-management">
-    <header class="page-header">
-      <h1 class="page-title">举报处理</h1>
-      <p class="page-subtitle">审核和处理用户举报</p>
+  <section class="admin-page">
+    <header class="admin-page__head">
+      <div>
+        <h1 class="admin-page__title">举报处理</h1>
+        <p class="admin-page__sub hl-numeric">
+          累计举报 {{ totalCount }} 条 · 当前待处理 {{ pendingCount }} 条
+        </p>
+      </div>
+      <div class="admin-page__actions">
+        <HlButton variant="secondary" size="sm" :disabled="loading" @click="fetchCounts(); fetchList()">
+          <HlIcon name="refresh" :size="15" />
+          刷新
+        </HlButton>
+      </div>
     </header>
 
-    <!-- 统计卡片 -->
-    <section class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon stat-icon-total">◈</div>
-        <div class="stat-info">
-          <span class="stat-label">举报总数</span>
-          <span class="stat-value">{{ totalReportCount }}</span>
-        </div>
+    <div class="admin-toolbar">
+      <HlSegmented v-model="statusTab" :options="STATUS_TABS" aria-label="举报状态筛选" />
+      <div class="admin-toolbar__group" style="width: 180px">
+        <HlSelect v-model="targetTypeFilter" :options="TARGET_TYPE_OPTIONS" />
       </div>
-      <div class="stat-card">
-        <div class="stat-icon stat-icon-pending">◉</div>
-        <div class="stat-info">
-          <span class="stat-label">待处理</span>
-          <span class="stat-value stat-value-pending">{{ pendingReportCount }}</span>
-        </div>
+    </div>
+
+    <section class="admin-table-card">
+      <div class="admin-table-card__head">
+        <h2 class="admin-table-card__title">举报记录</h2>
+        <span class="admin-table-card__meta hl-numeric">共 {{ total }} 条</span>
       </div>
-    </section>
 
-    <!-- 举报列表 -->
-    <section class="table-section">
-      <div class="table-card">
-        <div class="card-header">
-          <h2 class="card-title">待处理举报</h2>
-          <span class="user-count">共 {{ total }} 条记录</span>
-        </div>
-
-        <div v-if="loading" class="loading-state">
-          <div class="spinner"></div>
-          <span>加载中...</span>
-        </div>
-
-        <div v-else-if="reportList.length === 0" class="empty-state">
-          <span class="empty-icon">◇</span>
-          <p>暂无待处理的举报</p>
-        </div>
-
-        <table v-else class="data-table">
-          <colgroup>
-            <col style="width: 10%" />
-            <col style="width: 10%" />
-            <col style="width: 8%" />
-            <col style="width: 12%" />
-            <col style="width: 14%" />
-            <col style="width: 16%" />
-            <col style="width: 12%" />
-            <col style="width: 10%" />
-            <col style="width: 10%" />
-          </colgroup>
+      <HlSkeleton v-if="loading && !reports.length" height="180px" style="margin: 16px" />
+      <HlState
+        v-else-if="!reports.length"
+        kind="empty"
+        title="暂无匹配的举报记录"
+        description="切换到其他状态或类型查看历史处理记录。"
+      />
+      <div v-else class="admin-table-wrap">
+        <table class="admin-table">
           <thead>
             <tr>
-              <th>举报人</th>
-              <th>被举报人</th>
-              <th>类型</th>
-              <th>目标ID</th>
-              <th>举报理由</th>
-              <th>详细描述</th>
-              <th>举报时间</th>
-              <th>查看</th>
+              <th>目标内容</th>
+              <th>举报人 / 被举报人</th>
+              <th>理由与说明</th>
+              <th>状态</th>
+              <th>时间</th>
               <th>操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="report in reportList" :key="report.id">
-              <td class="bold text-ellipsis" :title="`${report.reporterNickname} (${report.reporterUsername})`">
-                {{ report.reporterNickname }}
-              </td>
-              <td class="text-ellipsis" :title="`${report.targetNickname} (${report.targetUsername})`">
-                {{ report.targetNickname }}
+            <tr v-for="item in reports" :key="String(item.id)">
+              <td>
+                <div class="report-target">
+                  <span class="admin-pill admin-pill--neutral">{{ TARGET_LABELS[item.targetType] || item.targetType }}</span>
+                  <span class="admin-cell-mono">#{{ item.targetId }}</span>
+                </div>
+                <div class="admin-cell-primary admin-cell-ellipsis" :title="item.targetPreview || ''">
+                  {{ item.targetPreview || '—' }}
+                </div>
               </td>
               <td>
-                <span :class="['type-badge', `type-${report.targetType.toLowerCase()}`]">
-                  {{ getTargetTypeLabel(report.targetType) }}
+                <div class="admin-cell-primary">{{ item.reporterNickname || item.reporterUsername }}</div>
+                <span class="admin-cell-sub">被举报：{{ item.targetNickname || item.targetUsername || '—' }}</span>
+              </td>
+              <td>
+                <div class="admin-cell-primary admin-cell-ellipsis" :title="item.reason">{{ item.reason }}</div>
+                <span v-if="item.reasonDetail" class="admin-cell-sub admin-cell-ellipsis" :title="item.reasonDetail">
+                  {{ item.reasonDetail }}
                 </span>
               </td>
-              <td class="mono text-ellipsis" :title="report.targetId">{{ report.targetId }}</td>
               <td>
-                <span
-                  class="text-ellipsis clickable-text"
-                  :title="report.reason"
-                  @click="openDetailModal(report, 'reason')"
-                >
-                  {{ report.reason }}
+                <span class="admin-pill" :class="statusBadge(item.status).cls">
+                  {{ statusBadge(item.status).label }}
                 </span>
+                <span v-if="item.handlerNickname" class="admin-cell-sub">处理人：{{ item.handlerNickname }}</span>
               </td>
+              <td class="admin-cell-mono">{{ formatAdminTime(item.createTime) }}</td>
               <td>
-                <span
-                  v-if="report.reasonDetail"
-                  class="muted-text text-ellipsis clickable-text"
-                  :title="report.reasonDetail"
-                  @click="openDetailModal(report, 'detail')"
-                >
-                  {{ report.reasonDetail }}
-                </span>
-                <span v-else class="muted-text">-</span>
-              </td>
-              <td class="muted-text small-date">{{ formatTime(report.createTime) }}</td>
-              <td>
-                <button
-                  v-if="report.targetType === 'POST'"
-                  class="btn btn-link btn-sm"
-                  @click="openPost(report)"
-                >
-                  查看帖子
-                </button>
-                <span v-else class="muted-text">-</span>
-              </td>
-              <td class="actions-cell">
-                <button class="btn btn-primary btn-sm" @click="openModal(report)">处理</button>
+                <div class="admin-row-actions">
+                  <HlButton
+                    size="sm"
+                    :variant="item.status === 0 ? 'primary' : 'secondary'"
+                    @click="openModal(item)"
+                  >
+                    {{ item.status === 0 ? '处理' : '详情' }}
+                  </HlButton>
+                  <RouterLink
+                    v-if="targetLink(item)"
+                    :to="targetLink(item)!"
+                    target="_blank"
+                    class="admin-link"
+                  >
+                    查看
+                    <HlIcon name="externalLink" :size="13" />
+                  </RouterLink>
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
-
-        <!-- 分页器 -->
-        <div v-if="!loading && reportList.length > 0" class="pagination-wrapper">
-          <div class="pagination-info">
-            显示第 {{ (currentPage - 1) * pageSize + 1 }} - {{ Math.min(currentPage * pageSize, total) }} 条，共 {{ total }} 条
-          </div>
-          <div class="pagination">
-            <button
-              class="pagination-btn"
-              :disabled="currentPage === 1"
-              @click="handlePageChange(currentPage - 1)"
-            >
-              上一页
-            </button>
-            <div class="pagination-pages">
-              <button
-                v-for="page in getPageNumbers()"
-                :key="page"
-                :class="['pagination-page', { active: page === currentPage }]"
-                @click="handlePageChange(page)"
-              >
-                {{ page }}
-              </button>
-            </div>
-            <button
-              class="pagination-btn"
-              :disabled="currentPage >= totalPages"
-              @click="handlePageChange(currentPage + 1)"
-            >
-              下一页
-            </button>
-          </div>
-        </div>
       </div>
+
+      <AdminPagination :page="page" :page-size="pageSize" :total="total" :loading="loading" @change="onPageChange" />
     </section>
 
-    <!-- 处理模态框 -->
-    <Teleport to="body">
-      <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h3 class="modal-title">处理举报</h3>
-            <button class="modal-close" @click="closeModal">&times;</button>
+    <HlSheet
+      :open="handleOpen"
+      :title="activeReport?.status === 0 ? '处理举报' : '举报详情'"
+      max-width="560px"
+      :closable="!submitting"
+      @close="handleOpen = false"
+    >
+      <template v-if="activeReport">
+        <div class="admin-kv">
+          <div class="admin-kv__row">
+            <span class="admin-kv__label">目标</span>
+            <span class="admin-kv__val">
+              {{ TARGET_LABELS[activeReport.targetType] || activeReport.targetType }} #{{ activeReport.targetId }}
+            </span>
           </div>
-          <div class="modal-body">
-            <!-- 举报信息摘要 -->
-            <div class="report-summary">
-              <div class="summary-row">
-                <span class="summary-label">举报人</span>
-                <span class="summary-value">{{ modalReport?.reporterNickname }} ({{ modalReport?.reporterUsername }})</span>
-              </div>
-              <div class="summary-row">
-                <span class="summary-label">被举报人</span>
-                <span class="summary-value">{{ modalReport?.targetNickname }} ({{ modalReport?.targetUsername }})</span>
-              </div>
-              <div class="summary-row">
-                <span class="summary-label">举报理由</span>
-                <span class="summary-value">{{ modalReport?.reason }}</span>
-              </div>
-              <div v-if="modalReport?.reasonDetail" class="summary-row">
-                <span class="summary-label">详细描述</span>
-                <span class="summary-value">{{ modalReport?.reasonDetail }}</span>
-              </div>
-            </div>
-
-            <!-- 处理结果选择 -->
-            <div class="handle-field">
-              <label class="handle-label">处理结果</label>
-              <div class="handle-options">
-                <label :class="['handle-option', { active: handleStatus === 1 }]">
-                  <input type="radio" v-model="handleStatus" :value="1" />
-                  <span class="option-dot"></span>
-                  <span class="option-text">有效举报（已处罚）</span>
-                </label>
-                <label :class="['handle-option', { active: handleStatus === 2 }]">
-                  <input type="radio" v-model="handleStatus" :value="2" />
-                  <span class="option-dot"></span>
-                  <span class="option-text">无效举报（已驳回）</span>
-                </label>
-              </div>
-            </div>
-
-            <!-- 处理备注 -->
-            <div class="handle-field">
-              <label class="handle-label">处理备注</label>
-              <textarea
-                v-model="handleNote"
-                class="handle-textarea"
-                placeholder="请填写处理备注..."
-                rows="3"
-              ></textarea>
-            </div>
+          <div v-if="activeReport.targetPreview" class="admin-kv__row">
+            <span class="admin-kv__label">内容摘要</span>
+            <span class="admin-kv__val">{{ activeReport.targetPreview }}</span>
           </div>
-          <div class="modal-footer">
-            <button class="btn btn-secondary" @click="closeModal" :disabled="actionLoading">取消</button>
-            <button
-              class="btn btn-primary"
-              @click="confirmHandle"
-              :disabled="actionLoading"
-            >
-              {{ actionLoading ? '处理中...' : '确认处理' }}
-            </button>
+          <div class="admin-kv__row">
+            <span class="admin-kv__label">举报人</span>
+            <span class="admin-kv__val">{{ activeReport.reporterNickname }} ({{ activeReport.reporterUsername }})</span>
+          </div>
+          <div class="admin-kv__row">
+            <span class="admin-kv__label">被举报人</span>
+            <span class="admin-kv__val">{{ activeReport.targetNickname || '—' }}</span>
+          </div>
+          <div class="admin-kv__row">
+            <span class="admin-kv__label">举报理由</span>
+            <span class="admin-kv__val">{{ activeReport.reason }}</span>
+          </div>
+          <div v-if="activeReport.reasonDetail" class="admin-kv__row">
+            <span class="admin-kv__label">补充说明</span>
+            <span class="admin-kv__val">{{ activeReport.reasonDetail }}</span>
+          </div>
+          <div v-if="activeReport.status !== 0" class="admin-kv__row">
+            <span class="admin-kv__label">处理结果</span>
+            <span class="admin-kv__val">
+              {{ statusBadge(activeReport.status).label }}
+              <template v-if="activeReport.handleNote"> · {{ activeReport.handleNote }}</template>
+            </span>
           </div>
         </div>
-      </div>
-    </Teleport>
 
-    <!-- 详情模态框 -->
-    <Teleport to="body">
-      <div v-if="showDetailModal" class="modal-overlay" @click.self="closeDetailModal">
-        <div class="modal-content detail-modal">
-          <div class="modal-header">
-            <h3 class="modal-title">{{ detailType === 'reason' ? '举报理由' : '详细描述' }}</h3>
-            <button class="modal-close" @click="closeDetailModal">&times;</button>
-          </div>
-          <div class="modal-body">
-            <div class="detail-content">
-              <div v-if="detailReport" class="detail-info">
-                <div class="detail-row">
-                  <span class="detail-label">举报人</span>
-                  <span class="detail-value">{{ detailReport.reporterNickname }} ({{ detailReport.reporterUsername }})</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">被举报人</span>
-                  <span class="detail-value">{{ detailReport.targetNickname }} ({{ detailReport.targetUsername }})</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">举报时间</span>
-                  <span class="detail-value">{{ formatTime(detailReport.createTime) }}</span>
-                </div>
-              </div>
-              <div class="detail-text">
-                <div class="detail-text-label">{{ detailType === 'reason' ? '举报理由' : '详细描述' }}</div>
-                <div class="detail-text-content">
-                  {{ detailType === 'reason' ? detailReport?.reason : detailReport?.reasonDetail }}
-                </div>
+        <div v-if="activeReport.status === 0" class="admin-form">
+          <HlField label="判定结论">
+            <HlSegmented
+              v-model="handleStatus"
+              :options="[
+                { value: '1', label: '有效举报（核实违规）' },
+                { value: '2', label: '无效举报（驳回）' }
+              ]"
+            />
+          </HlField>
+
+          <div v-if="handleStatus === '1'" class="linkage-box">
+            <div class="linkage-box__title">联动处置（可选，一次性闭环）</div>
+            <HlCheckbox v-if="canHideActive" v-model="hideTarget">
+              同时下架 / 隐藏被举报内容（自动记录审计日志）
+            </HlCheckbox>
+            <div class="linkage-mute">
+              <HlCheckbox v-model="enableMute">同时禁言被举报用户</HlCheckbox>
+              <div v-if="enableMute" class="linkage-mute__days">
+                <HlInput v-model="muteDays" type="number" placeholder="天数" />
+                <span>天</span>
               </div>
             </div>
           </div>
-          <div class="modal-footer">
-            <button class="btn btn-secondary" @click="closeDetailModal">关闭</button>
-          </div>
+
+          <HlField label="处理备注" for-id="report-note">
+            <HlTextarea
+              id="report-note"
+              v-model="handleNote"
+              :rows="3"
+              :maxlength="500"
+              placeholder="请填写核查说明或处置依据..."
+            />
+          </HlField>
         </div>
-      </div>
-    </Teleport>
-  </div>
+      </template>
+
+      <template #footer>
+        <HlButton variant="secondary" :disabled="submitting" @click="handleOpen = false">
+          {{ activeReport?.status === 0 ? '取消' : '关闭' }}
+        </HlButton>
+        <HlButton
+          v-if="activeReport?.status === 0"
+          :variant="handleStatus === '1' ? 'primary' : 'secondary'"
+          :loading="submitting"
+          @click="submitHandle"
+        >
+          确认提交
+        </HlButton>
+      </template>
+    </HlSheet>
+  </section>
 </template>
 
 <style scoped>
-.report-management {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  color: #1e3a5f;
-}
-
-/* 页面标题 */
-.page-header {
-  margin-bottom: 32px;
-}
-
-.page-title {
-  font-size: 42px;
-  font-weight: 800;
-  letter-spacing: -1px;
-  line-height: 1;
-  margin-bottom: 8px;
-}
-
-.page-subtitle {
-  font-size: 14px;
-  color: #888;
-  font-weight: 400;
-}
-
-/* 统计卡片 */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-  margin-bottom: 24px;
-}
-
-.stat-card {
-  background: #fff;
-  border: 1px solid #e8e8e8;
-  border-radius: 12px;
-  padding: 28px;
+.report-target {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 6px;
+  margin-bottom: 4px;
 }
 
-.stat-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  flex-shrink: 0;
-}
-
-.stat-icon-total {
-  background: #eff6ff;
-  color: #2563eb;
-}
-
-.stat-icon-pending {
-  background: #fffbeb;
-  color: #d97706;
-}
-
-.stat-info {
+.linkage-box {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--hl-radius-md);
+  border: 1px solid var(--hl-stroke);
+  background: var(--hl-surface-sunken);
 }
 
-.stat-label {
-  font-size: 13px;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.stat-value {
-  font-size: 32px;
-  font-weight: 800;
-  color: #1e3a5f;
-  letter-spacing: -1px;
-  line-height: 1;
-}
-
-.stat-value-pending {
-  color: #d97706;
-}
-
-/* 按钮 */
-.btn {
-  padding: 10px 20px;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: #1677ff;
-  color: #fff;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: #0958d9;
-}
-
-.btn-secondary {
-  background: #f0f0f0;
-  color: #333;
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: #e0e0e0;
-}
-
-.btn-link {
-  background: transparent;
-  color: #1677ff;
-  padding: 6px 0;
-  font-weight: 500;
-}
-
-.btn-link:hover:not(:disabled) {
-  color: #0958d9;
-  text-decoration: underline;
-}
-
-.btn-sm {
-  padding: 6px 12px;
+.linkage-box__title {
   font-size: 12px;
-  border-radius: 6px;
-  margin-right: 6px;
-}
-.btn-sm:last-child {
-  margin-right: 0;
+  font-weight: 600;
+  color: var(--hl-ink-2);
 }
 
-/* 表格区域 */
-.table-section {
-  margin-bottom: 40px;
-}
-
-.table-card {
-  background: #fff;
-  border: 1px solid #e8e8e8;
-  border-radius: 12px;
-  padding: 28px;
-  overflow: hidden;
-}
-
-.card-header {
+.linkage-mute {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  margin-bottom: 24px;
+  gap: 10px;
 }
 
-.card-title {
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.user-count {
-  font-size: 13px;
-  color: #888;
-  font-weight: 500;
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-.data-table th {
-  text-align: left;
-  padding: 14px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #475569;
-  background-color: #f8fafc;
-  border-bottom: 2px solid #e2e8f0;
-  white-space: nowrap;
-  vertical-align: middle;
-}
-
-.data-table td {
-  text-align: left;
-  padding: 14px 12px;
-  font-size: 14px;
-  border-bottom: 1px solid #f1f5f9;
-  vertical-align: middle;
-  color: #334155;
-}
-
-.data-table tr:hover {
-  background: #f8fafc;
-}
-
-.text-ellipsis {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.clickable-text {
-  cursor: pointer;
-  transition: color 0.2s ease;
-  display: inline-block;
-  max-width: 100%;
-}
-
-.clickable-text:hover {
-  color: #1677ff;
-  text-decoration: underline;
-}
-
-.mono {
-  font-family: 'SF Mono', 'Consolas', monospace;
-  font-size: 12px;
-  color: #64748b;
-}
-
-.bold {
-  font-weight: 600;
-  color: #1e293b;
-}
-
-.muted-text {
-  color: #94a3b8;
-  font-size: 13px;
-}
-
-.small-date {
-  font-size: 12px;
-  color: #94a3b8;
-}
-
-.actions-cell {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-/* 举报目标类型标签 */
-.type-badge {
+.linkage-mute__days {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 4px 10px;
-  border-radius: 99px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.type-post {
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
-}
-
-.type-comment {
-  background: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #bbf7d0;
-}
-
-.type-user {
-  background: #faf5ff;
-  color: #9333ea;
-  border: 1px solid #e9d5ff;
-}
-
-/* Loading */
-.loading-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 60px 0;
-  color: #888;
-  font-size: 14px;
-}
-
-.spinner {
-  width: 20px;
-  height: 20px;
-  border: 2px solid #e8e8e8;
-  border-top-color: #1677ff;
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* 空状态 */
-.empty-state {
-  text-align: center;
-  padding: 60px 0;
-  color: #bbb;
-}
-
-.empty-icon {
-  font-size: 48px;
-  display: block;
-  margin-bottom: 12px;
-}
-
-.empty-state p {
-  font-size: 14px;
-}
-
-/* 分页器 */
-.pagination-wrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid #e8e8e8;
-}
-
-.pagination-info {
-  font-size: 13px;
-  color: #64748b;
-}
-
-.pagination {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pagination-btn {
-  padding: 8px 16px;
-  border: 1px solid #e0e0e0;
-  border-radius: 6px;
-  background: #fff;
-  color: #333;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.pagination-btn:hover:not(:disabled) {
-  border-color: #1677ff;
-  color: #1677ff;
-}
-
-.pagination-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.pagination-pages {
-  display: flex;
-  gap: 4px;
-}
-
-.pagination-page {
-  min-width: 36px;
-  height: 36px;
-  padding: 0 8px;
-  border: 1px solid #e0e0e0;
-  border-radius: 6px;
-  background: #fff;
-  color: #333;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.pagination-page:hover {
-  border-color: #1677ff;
-  color: #1677ff;
-}
-
-.pagination-page.active {
-  background: #1677ff;
-  border-color: #1677ff;
-  color: #fff;
-}
-
-/* 模态框 */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  animation: fadeIn 0.15s ease;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.modal-content {
-  background: #fff;
-  border-radius: 16px;
-  width: 520px;
-  max-width: 90vw;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-  animation: slideUp 0.2s ease;
-}
-
-@keyframes slideUp {
-  from { transform: translateY(20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 24px 28px 0;
-}
-
-.modal-title {
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.modal-close {
-  background: none;
-  border: none;
-  font-size: 24px;
-  cursor: pointer;
-  color: #999;
-  padding: 0;
-  line-height: 1;
-  transition: color 0.2s;
-}
-
-.modal-close:hover {
-  color: #333;
-}
-
-.modal-body {
-  padding: 20px 28px;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 0 28px 24px;
-}
-
-/* 举报信息摘要 */
-.report-summary {
-  background: #f8fafc;
-  border-radius: 10px;
-  padding: 16px 20px;
-  margin-bottom: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.summary-row {
-  display: flex;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.summary-label {
-  color: #64748b;
-  font-weight: 600;
-  white-space: nowrap;
-  min-width: 60px;
-}
-
-.summary-value {
-  color: #334155;
-  word-break: break-all;
-}
-
-/* 处理表单 */
-.handle-field {
-  margin-bottom: 18px;
-}
-
-.handle-label {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 10px;
-}
-
-.handle-options {
-  display: flex;
-  gap: 12px;
-}
-
-.handle-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  flex: 1;
-  font-size: 13px;
-  color: #555;
-}
-
-.handle-option input[type="radio"] {
-  display: none;
-}
-
-.option-dot {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid #d0d0d0;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-}
-
-.handle-option.active {
-  border-color: #1677ff;
-  background: #f0f5ff;
-  color: #1677ff;
-}
-
-.handle-option.active .option-dot {
-  border-color: #1677ff;
-  background: #1677ff;
-  box-shadow: inset 0 0 0 3px #fff;
-}
-
-.option-text {
-  font-weight: 500;
-}
-
-.handle-textarea {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  font-size: 14px;
-  font-family: inherit;
-  outline: none;
-  resize: vertical;
-  min-height: 80px;
-  transition: border-color 0.2s;
-  box-sizing: border-box;
-}
-
-.handle-textarea:focus {
-  border-color: #1677ff;
-  box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.08);
-}
-
-.handle-textarea::placeholder {
-  color: #bbb;
-}
-
-/* 详情模态框 */
-.detail-modal {
-  width: 600px;
-  max-width: 90vw;
-}
-
-.detail-content {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.detail-info {
-  background: #f8fafc;
-  border-radius: 10px;
-  padding: 16px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.detail-row {
-  display: flex;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.detail-label {
-  color: #64748b;
-  font-weight: 600;
-  white-space: nowrap;
-  min-width: 70px;
-}
-
-.detail-value {
-  color: #334155;
-  word-break: break-all;
-}
-
-.detail-text {
-  background: #fff;
-  border: 1px solid #e8e8e8;
-  border-radius: 10px;
-  padding: 20px;
-}
-
-.detail-text-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #64748b;
-  margin-bottom: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.detail-text-content {
-  font-size: 14px;
-  color: #334155;
-  line-height: 1.8;
-  word-break: break-word;
-  white-space: pre-wrap;
-}
-
-/* 响应式 */
-@media (max-width: 1200px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .data-table {
-    display: block;
-    overflow-x: auto;
-  }
-
-  .handle-options {
-    flex-direction: column;
-  }
+  gap: 6px;
+  width: 110px;
+  font-size: var(--hl-text-sm);
+  color: var(--hl-ink-2);
 }
 </style>

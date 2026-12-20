@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { LINES, type LineKey } from '../lines'
 import { currentTheme, toggleTheme } from '../theme'
 import { unreadNoticeCount } from '../unread'
+import { meshUser } from '@/mesh/session'
 import HlIcon from '../components/HlIcon.vue'
 import HlBadge from '../components/HlBadge.vue'
 
@@ -40,6 +41,15 @@ const showBoards = computed(() =>
                 >
                     <HlIcon :name="currentTheme === 'dark' ? 'sun' : 'moon'" :size="20" />
                 </button>
+                <RouterLink
+                    v-if="meshUser?.usertype === 1"
+                    to="/admin"
+                    class="hl-nav-action"
+                    aria-label="管理后台"
+                    title="管理后台"
+                >
+                    <HlIcon name="shield" :size="20" />
+                </RouterLink>
                 <RouterLink to="/notifications" class="hl-nav-action" aria-label="通知">
                     <HlIcon name="bell" :size="20" />
                     <HlBadge :count="unreadNoticeCount" />
