@@ -112,6 +112,6 @@ const showBoards = computed(() =>
 }
 
 .hl-nav-tab {
-    flex: 1 0 64px;
+    flex: 1 0 52px;
 }
 </style>

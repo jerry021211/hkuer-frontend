@@ -29,6 +29,11 @@ const adminRoutes = {
       component: () => import('@/views/admin/components/MeshContentManagement.vue')
     },
     {
+      path: 'activities',
+      name: 'admin-activities',
+      component: () => import('@/views/admin/components/ActivityManagement.vue')
+    },
+    {
       path: 'users',
       name: 'admin-users',
       component: () => import('@/views/admin/components/UserManagement.vue')

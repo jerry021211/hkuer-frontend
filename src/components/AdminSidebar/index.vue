@@ -29,6 +29,7 @@ const menuItems: NavItem[] = [
   { icon: 'flag', label: '举报处理', path: '/admin/reports', badge: () => adminBadges.pendingReports },
   { icon: 'mail', label: '申诉处理', path: '/admin/appeals', badge: () => adminBadges.pendingAppeals },
   { icon: 'document', label: '内容与公告', path: '/admin/content' },
+  { icon: 'sparkles', label: '校园活动', path: '/admin/activities' },
   { icon: 'users', label: '用户管理', path: '/admin/users' },
   { icon: 'clock', label: '审计日志', path: '/admin/audits' }
 ]

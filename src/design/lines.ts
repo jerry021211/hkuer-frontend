@@ -1,6 +1,6 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
-export type LineKey = 'qa' | 'course' | 'job' | 'life' | 'market' | 'rental'
+export type LineKey = 'qa' | 'course' | 'job' | 'life' | 'market' | 'rental' | 'activity'
 export type ZoneKey = 'square' | 'course' | 'market'
 
 export interface LineMeta {
@@ -26,6 +26,7 @@ export const LINES: LineMeta[] = [
     { key: 'course', label: '课程', zone: 'course', route: '/courses', icon: 'book', tagline: '选课评价、资料与课程对比' },
     { key: 'job', label: '求职', zone: 'square', route: '/jobs', icon: 'briefcase', createKind: 'job', tagline: '内推、实习与面试经验' },
     { key: 'life', label: '生活', zone: 'square', route: '/life', icon: 'sparkles', createKind: 'life', tagline: '校园日常、美食与活动' },
+    { key: 'activity', label: '活动', zone: 'square', route: '/activities', icon: 'flag', tagline: '校园活动与限时报名' },
     { key: 'market', label: '二手', zone: 'market', route: '/marketplace', icon: 'tag', createKind: 'market', tagline: '闲置物品转让与求购' },
     { key: 'rental', label: '租房', zone: 'market', route: '/rental', icon: 'home', createKind: 'rental', tagline: '发布房源与寻找室友' }
 ]
@@ -35,7 +36,7 @@ export const LINE_MAP: Record<LineKey, LineMeta> = Object.fromEntries(
 ) as Record<LineKey, LineMeta>
 
 export const ZONES: ZoneMeta[] = [
-    { key: 'square', label: '广场', route: '/home', icon: 'tram', lines: ['qa', 'job', 'life'] },
+    { key: 'square', label: '广场', route: '/home', icon: 'tram', lines: ['qa', 'job', 'life', 'activity'] },
     { key: 'course', label: '课程', route: '/courses', icon: 'book', lines: ['course'] },
     { key: 'market', label: '集市', route: '/marketplace', icon: 'tag', lines: ['market', 'rental'] }
 ]

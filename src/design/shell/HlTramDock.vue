@@ -19,7 +19,7 @@ const emit = defineEmits<{
 }>()
 
 const isBoardPath = (path: string) =>
-    /^\/(home|courses|jobs|life|marketplace|rental|roommates|question|tag|create)(\/|$)/.test(path)
+    /^\/(home|courses|jobs|life|activities|me\/activities|marketplace|rental|roommates|question|tag|create)(\/|$)/.test(path)
 </script>
 
 <template>
@@ -165,6 +165,8 @@ const isBoardPath = (path: string) =>
 }
 
 @media (max-width: 1179.98px) {
+    .hl-tram-dock { gap: 20px; }
+    .hl-dock-nav { gap: 12px; }
     .hl-dock-search span,
     .hl-dock-search kbd {
         display: none;

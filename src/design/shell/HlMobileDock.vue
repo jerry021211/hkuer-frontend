@@ -16,7 +16,7 @@ const emit = defineEmits<{
 }>()
 
 const activeZone = computed(() => {
-    if (props.activePath.startsWith('/profile')) return 'profile'
+    if (props.activePath.startsWith('/profile') || props.activePath === '/me/activities') return 'profile'
     if (props.activePath.startsWith('/chat') || props.activePath.startsWith('/notifications')) return 'inbox'
     return zoneFromLine(props.activeLine)
 })

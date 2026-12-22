@@ -238,6 +238,7 @@ async function editProfile() {
             <div class="layout" :class="{public: publicPage}">
                 <nav v-if="!publicPage" class="sections" aria-label="个人中心">
                     <RouterLink v-for="[key,label] in menu" :key="key" :to="'/profile/'+key" :aria-current="section===key?'page':undefined">{{ label }}</RouterLink>
+                    <RouterLink to="/me/activities">我的活动</RouterLink>
                     <RouterLink to="/notifications">消息通知</RouterLink><RouterLink to="/app-guide">添加到主屏幕</RouterLink>
                     <RouterLink :to="'/u/'+profile.userId">公开主页 ↗</RouterLink><RouterLink v-if="meshUser?.usertype===1" to="/admin">管理后台</RouterLink>
                     <HlButton variant="ghost" @click="endSession">退出登录</HlButton>
